@@ -144,7 +144,7 @@ class DexScreen extends Screen {
     gfx.drawWindow(2, top, 80, 76);
     drawStage(gfx, 5, top + 3, 74, 70, caught ? TYPE_COLORS[sp.types[0]] : '#a0a8b0');
     const bob = Math.floor(g.frame / 30) % 2;
-    gfx.drawBitmap(creatureSprite(sp.id, 'front'), 18, top + 14 - bob, caught ? {} : { tint: SILHOUETTE });
+    gfx.drawBitmap(creatureSprite(sp.id, 'front'), 18, top + 19 - bob, caught ? {} : { tint: SILHOUETTE });
 
     const ix = 84;
     gfx.drawWindow(ix, top, W - ix - 2, 76);

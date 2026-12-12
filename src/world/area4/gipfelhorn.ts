@@ -14,6 +14,7 @@ import type { GameContext, Gfx, MapDef, Scene, ScriptContext } from '../../core/
 import type { SaveData } from '../../core/types';
 import { getTrainer } from '../../data';
 import { rivalTrainerId } from '../../data/trainers';
+import { drawHalo } from '../../scenes/panorama';
 import { HOUSE_ARRIVAL } from '../templates';
 
 /** Where the player stands during scenes A and B (walked there from the strip). */
@@ -41,6 +42,14 @@ class GlowScene implements Scene {
     if (this.start < 0) this.start = g.frame;
     const t = Math.min(1, (g.frame - this.start) / 40);
     const flicker = 0.9 + 0.1 * Math.sin(g.frame / 5);
+    // The three braziers are four tiles above the player on the summit stage.
+    for (const x of [104, 120, 136]) drawHalo(gfx, x, 14, t * flicker);
+    for (let i = 0; i < 36; i++) {
+      const age = ((g.frame + i * 37) % 99) / 99;
+      const x = 120 + Math.cos(i * 17) * (12 + age * 106);
+      const y = 14 + Math.sin(i * 11) * age * 94 - age * 12;
+      if (age < t) gfx.fillRect(x, y, 1, i % 3 ? 1 : 2, i % 2 ? '#fffbd7' : '#ff9e2d');
+    }
     for (let y = 0; y < gfx.height; y += 4) {
       const alpha = Math.round(t * flicker * (0.42 - (0.24 * y) / gfx.height) * 255);
       gfx.fillRect(0, y, gfx.width, 4, `#f87028${alpha.toString(16).padStart(2, '0')}`);

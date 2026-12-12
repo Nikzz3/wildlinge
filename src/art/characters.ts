@@ -120,7 +120,16 @@ function paint(canvas: readonly (readonly string[])[], pal: Palette): Bitmap {
       const ch = canvas[y]![x]!;
       if (ch === '.') continue;
       if (ch !== 'o') {
-        setPixel(out, x, y, color(ch));
+        const [r, g, b, a] = color(ch);
+        const above = canvas[y - 1]?.[x] ?? '.';
+        const left = canvas[y]?.[x - 1] ?? '.';
+        // Broken sunlight on hair and fabric. The far side picks up cool light from the sky.
+        const edge = above === '.' || above === 'o' || left === 'o';
+        const rim = edge && x < w * 0.64 && y < h * 0.8 ? 0.28 : 0;
+        const shade = Math.max(0, (x / w - 0.47) * 0.65) + (y > h * 0.78 ? 0.1 : 0);
+        const crease = above !== ch && above !== 'o' && above !== '.' ? 0.1 : 0;
+        const gain = 1 - shade - crease - rim;
+        setPixel(out, x, y, [r * gain + 255 * rim + 22 * shade, g * gain + 222 * rim + 26 * shade, b * gain + 149 * rim + 84 * shade, a]);
         continue;
       }
       let best: Rgba | null = null;
@@ -267,18 +276,18 @@ const HEADS = {
   beanie: {
     down: sym([
       '.... .ooo',
-      '...o oCcc',
-      '..oC cccc',
-      '..oC cccc',
+      '...o ovcc',
+      '..oC vccc',
+      '..oc cccC',
       '..or drdr',
       '..oH ....',
       '..oH ....',
     ]),
     up: sym([
       '.... .ooo',
-      '...o oCcc',
-      '..oC cccc',
-      '..oC cccc',
+      '...o ovcc',
+      '..oC vccc',
+      '..oc cccC',
       '..or drdr',
       '..oH hhhh',
       '..oH hhhh',
@@ -286,9 +295,9 @@ const HEADS = {
     ]),
     right: g(16, [
       '.... .ooo ooo. ....',
-      '...o occc ccco o...',
-      '..oc cccc cccc co..',
-      '.odc cccc cccc co..',
+      '...o ovvc ccdo o...',
+      '..oc vccc cccd do..',
+      '.odc cccc cccc do..',
       '.odr drdr drdr do..',
       '.ooh hhhh .... ....',
       '..oh hhh. .... ....',
@@ -1395,8 +1404,10 @@ const EXTRAS = {
         '.... ....',
         '.... ....',
         '.... ....',
-        '.... .x..',
-        '.... .x..',
+        '.... .xuu',
+        '.... .x.a',
+        '.... .x.u',
+        '.... ...a',
       ]),
       up: sym([
         '.... ....',
@@ -1410,8 +1421,8 @@ const EXTRAS = {
         '.... ....',
         '.... oooo',
         '...o Kkkk',
-        '...o Klll',
-        '...o Kkxk',
+        '...o Kllx',
+        '...o Kkku',
         '.... oooo',
       ]),
       right: g(16, [
@@ -1775,10 +1786,10 @@ const CAST: Readonly<Record<PersonId, CharDef>> = {
   player: {
     body: 'adult', head: ['short', 'beanie'], extras: ['pack'],
     pal: {
-      c: '#48b048', d: '#2c8038', r: '#2c8038',
+      c: '#47bf6f', d: '#18614f', r: '#2f935d', v: '#92e68a', u: '#b8daed',
       h: '#6c4428', i: '#4c2c18', j: '#8c5c38',
-      a: '#f08830', b: '#c05c20', p: '#384870', q: '#283458', f: '#503830',
-      k: '#e8c048', l: '#b88c28', x: '#806020',
+      a: '#ff8239', b: '#c44025', p: '#384870', q: '#283458', f: '#503830',
+      k: '#ffd357', l: '#c67928', x: '#863c26',
     },
   },
   rival: {
@@ -2767,8 +2778,8 @@ const BUSTS: Partial<Record<CharSpriteId, BustDef>> = {
     top: 'jacket', hair: 'short', hat: 'beanie', face: { eyes: 'm', brows: 'flat', mouth: 'smile', browCh: 'i' },
     extra: straps,
     pal: {
-      c: '#48b048', d: '#2c8038', l: '#3c9840', h: '#6c4428', i: '#4c2c18', j: '#8c5c38',
-      a: '#f08830', b: '#c05c20', u: '#384870', z: '#283458', n: '#c05c20', p: '#e8c048', q: '#b88c28',
+      c: '#45b66b', d: '#176150', l: '#258561', h: '#6c4428', i: '#4c2c18', j: '#8c5c38',
+      a: '#ff8239', b: '#c44025', u: '#384870', z: '#283458', n: '#c05c20', p: '#e8c048', q: '#b88c28',
     },
   },
   mom: {
@@ -2979,8 +2990,8 @@ export function playerBackPortrait(): Bitmap {
     fill(c, box(18, 49, 30, 55), 'q', 'p');
     shade(c, 'p', 'q', null, 1, 'p');
     return finish(c, {
-      c: '#48b048', d: '#2c8038', l: '#3c9840', h: '#6c4428', i: '#4c2c18', j: '#8c5c38',
-      a: '#f08830', b: '#c05c20', u: '#384870', z: '#283458', p: '#e8c048', q: '#b88c28', g: '#806020',
+      c: '#45b66b', d: '#176150', l: '#258561', h: '#6c4428', i: '#4c2c18', j: '#8c5c38',
+      a: '#ff8239', b: '#c44025', u: '#384870', z: '#283458', p: '#e8c048', q: '#b88c28', g: '#806020',
     }, [HAIR_EDGE, ['cdl', 'hijstvT'], ['pqg', 'abu'], ['u', 'ab']]);
   });
 }
@@ -3048,7 +3059,7 @@ function figureHead(c: Canvas, mouth: Grid): void {
   stamp(c, mouth, 22, 19);
 }
 
-function playerFigure(): Bitmap {
+function playerFigure(back = false): Bitmap {
   const c = blankCanvas(PW, FIG_H);
   figureBody(c);
   fill(c, mir(poly([18.5, 22.5], [21.5, 22.5], [22, 26], [20, 27])), 'b');
@@ -3064,6 +3075,23 @@ function playerFigure(): Bitmap {
     any(ell(20.5, 29.5, 1.9, 1.9), mirrored(FIG_HAND)),
   );
   figureHead(c, ['x..x', '.xx.']);
+  if (back) {
+    // The hiker on the lakeside lookout, facing the summit.
+    figureArms(c, any(FIG_ARM, mirrored(FIG_ARM)), box(0, 38, 47, 39), any(FIG_HAND, mirrored(FIG_HAND)));
+    fill(c, mir(poly([16, 25], [20, 23], [23, 27], [24, 44], [16, 43])), 'a');
+    fill(c, FIG_HEAD, 'h');
+    fill(c, mir(poly([16, 11], [18, 20], [20, 19], [24, 22], [24, 11])), 'h');
+    fill(c, ell(24, 23, 7, 2.1), 'b');
+    fill(c, mir(poly([16, 25], [19, 24], [20, 29], [17, 30])), 'p');
+    fill(c, box(17, 27, 30, 42), 'q');
+    fill(c, box(18, 26, 29, 41), 'p');
+    fill(c, box(17, 30, 30, 32), 'q');
+    fill(c, box(20, 35, 27, 40), 'q');
+    fill(c, box(21, 36, 26, 39), 'p');
+    fill(c, box(22, 31, 25, 33), 'u');
+    fill(c, box(23, 31, 24, 32), 'v');
+    fill(c, mir(box(17, 27, 18, 39)), 'f');
+  }
   // short hair under the beanie: fringe and sideburns
   fill(c, mir(box(17, 11, 17, 15)), 'h');
   for (const b of [poly([17.5, 11], [22, 11], [18.5, 14]), poly([21, 11], [26.5, 11], [23.5, 13]), poly([25.5, 11], [30.5, 11], [29.5, 14])]) fill(c, b, 'h');
@@ -3077,13 +3105,13 @@ function playerFigure(): Bitmap {
   castShadow(c, 'cdl', 'sv', 't');
   edge(c, 'AB', 'abpqu');
   return finish(c, {
-    c: '#48b048', d: '#2c8038', l: '#3c9840', h: '#6c4428', i: '#4c2c18', j: '#8c5c38', g: P_BASE.s!,
-    a: '#f08830', b: '#c05c20', A: '#f08830', B: '#c05c20', u: '#384870', z: '#283458', p: '#e8c048', q: '#b88c28',
+    c: '#45b66b', d: '#176150', l: '#258561', h: '#6c4428', i: '#4c2c18', j: '#8c5c38', g: P_BASE.s!,
+    a: '#ff8239', b: '#c44025', A: '#f08830', B: '#c05c20', u: '#384870', z: '#283458', p: '#e8c048', q: '#b88c28',
     n: '#384870', N: '#283458', f: '#503830', F: '#382420',
   }, [['cdl', 'hijstvT'], ['pq', 'abu'], ['u', 'ab']]);
 }
 
-function rivalFigure(): Bitmap {
+function rivalFigure(back = false): Bitmap {
   const c = blankCanvas(PW, FIG_H);
   figureBody(c);
   // hands in the jacket pockets: sleeves bent at the elbow, cuffs at the hips
@@ -3091,8 +3119,14 @@ function rivalFigure(): Bitmap {
   figureArms(c, any(arm, mirrored(arm)), mir(poly([15.2, 37.5], [18.6, 36.5], [18.8, 38], [15.8, 39.5])), () => false);
   fill(c, mir(box(16, 40, 18, 40)), 'b', 'a');
   figureHead(c, ['...x', '.xx.']);
-  stamp(c, ['ii.'], 18, 13);
-  stamp(c, ['.ii'], 27, 13);
+  if (back) {
+    fill(c, FIG_TORSO, 'a', 'uz');
+    fill(c, mir(box(16, 9, 23, 19)), 'h');
+    fill(c, mir(poly([17, 18], [24, 18], [24, 22], [20, 20], [19, 22])), 'h');
+  } else {
+    stamp(c, ['ii.'], 18, 13);
+    stamp(c, ['.ii'], 27, 13);
+  }
   // spiky hair: cap, spikes, bangs, highlights
   fill(c, both(ell(24, 11.5, 8.6, 8.5), box(0, 0, 47, 11)), 'h');
   fill(c, mir(box(17, 11, 17, 15)), 'h');
@@ -3108,7 +3142,7 @@ function rivalFigure(): Bitmap {
   castShadow(c, 'hij', 'sv', 't');
   // red scarf, its tail hanging over the chest
   fill(c, ell(24, 23.5, 6.2, 2.4), 'm');
-  fill(c, poly([26, 24], [29.5, 24], [31, 34.5], [27.8, 35.5]), 'm');
+  if (!back) fill(c, poly([26, 24], [29.5, 24], [31, 34.5], [27.8, 35.5]), 'm');
   shade(c, 'm', 'M', null, 1);
   return finish(c, {
     h: '#3848a0', i: '#283070', j: '#6880d8', e: '#8c3828', g: P_BASE.s!,
@@ -3189,6 +3223,10 @@ function profFigure(): Bitmap {
     n: '#5c4c6c', N: '#443850', f: '#5c4038', F: '#3c2820',
     k: '#a07048', K: '#785030', p: '#f4f0e4', q: '#b8b4c8', G: '#8890a0',
   }, [['hij', 'stvTyzABu'], ['u', 'yz'], ['kK', 'yzAB']]);
+}
+
+export function hikerFigure(id: 'player' | 'rival'): Bitmap {
+  return cached(`figure:back:${id}`, () => id === 'player' ? playerFigure(true) : rivalFigure(true));
 }
 
 /** Full-body front view for the new-game intro (48×64; Arven 48×70; bottom-aligned). */

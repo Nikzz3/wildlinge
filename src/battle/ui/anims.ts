@@ -4,7 +4,7 @@ import type { BattleStat, StatusId } from '../../core/types';
 import { expForLevel, MAX_LEVEL } from '../../creature';
 import { getSpecies } from '../../data';
 import type { BattleScene } from '../scene';
-import { chevrons, Particle, type Point, pulse, type Shape } from './effects';
+import { bloom, chevrons, Particle, type Point, pulse, type Shape } from './effects';
 import { STATUS_COLORS } from './hud';
 import { ANCHOR, centerOf, SPRITE_SIZE, spriteBox } from './layout';
 import { tintPulse } from './move-fx';
@@ -106,6 +106,7 @@ export async function sendOut(s: BattleScene, side: Side, index: number): Promis
   s.crystal = null;
   Object.assign(m, { species: shadow.species, dx: 0, dy: 0, alpha: 1, sink: 0, hidden: false });
   if (s.anims) {
+    s.add(bloom(ground, '#b6fbff', 20));
     sparkles(s, ground, 10, ['#ffffff', '#b8f0f8']);
     s.add(pulse(ground, 4, 20, 10, '#ffffff', 0.6));
     m.tint = '#ffffff';
@@ -298,6 +299,7 @@ export async function throwCrystal(s: BattleScene, ev: Extract<BattleEvent, { t:
 
   if (ev.caught) {
     if (crystal) crystal.tint = '#8890a0';
+    if (s.anims) s.add(bloom(rest, '#ffdd75', 23));
     sparkles(s, { x: rest.x, y: rest.y - 4 }, 8, ['#fff8c0', '#f8d830']);
     void s.g.audio.playJingle('caught'); // plays under the "… wurde gefangen!" message
     await s.wait(s.dur(24));

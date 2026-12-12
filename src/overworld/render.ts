@@ -1,9 +1,12 @@
 /** Draws the overworld: tiles (autotiled, animated), buildings, y-sorted characters/items, emotes, area banner. */
 import { buildingBitmap, charFrame, icon, TILE_ANIM_TICKS, tileOverlay } from '../art';
-import type { Bitmap } from '../core/bitmap';
+import { canopy } from '../art/canopy';
+import { hash, WOOD } from '../art/world-palette';
+import { type Bitmap, bitmapFromRows } from '../core/bitmap';
 import type { Gfx } from '../core/contracts';
 import { TILE_META, type TileId } from '../core/tiles-meta';
 import { type Actor, TILE } from './actor';
+import { drawAtmosphere, drawCrystalLight, drawWindowLight } from './atmosphere';
 import type { MapModel } from './map-model';
 import type { OverworldScene } from './scene';
 
@@ -24,8 +27,10 @@ export interface Banner {
 }
 const BANNER_SLIDE = 12;
 
-function animFrame(frames: readonly Bitmap[], clock: number): Bitmap {
-  return frames[Math.floor(clock / TILE_ANIM_TICKS) % frames.length]!;
+function animFrame(frames: readonly Bitmap[], clock: number, id: TileId, seed: number): Bitmap {
+  const ticks = id === 'water' || id === 'flame' ? 9 : TILE_ANIM_TICKS;
+  const phase = id === 'flowers' || id === 'flame' ? seed : 0;
+  return frames[Math.floor((clock + phase) / ticks) % frames.length]!;
 }
 
 export function drawOverworld(gfx: Gfx, ow: OverworldScene, clock: number): void {
@@ -33,27 +38,127 @@ export function drawOverworld(gfx: Gfx, ow: OverworldScene, clock: number): void
     gfx.clear('#000000');
     return;
   }
-  const camX = ow.player.pixelX() - PLAYER_SCREEN_X;
-  const camY = ow.player.pixelY() - PLAYER_SCREEN_Y;
+  const indoor = ow.map.kind === 'indoor';
+  const camX = indoor && ow.model.w * TILE < gfx.width ? (ow.model.w * TILE - gfx.width) / 2 : ow.player.pixelX() - PLAYER_SCREEN_X;
+  // Keep the roof in view in small rooms until the player would pass under the dialogue box.
+  const camY = indoor
+    ? Math.max(ow.player.pixelY() - (ow.model.h > 10 ? PLAYER_SCREEN_Y : 92), Math.min(-8, (ow.model.h * TILE - gfx.height) / 2))
+    : ow.player.pixelY() - PLAYER_SCREEN_Y;
   drawTiles(gfx, ow.model, camX, camY, clock);
-  drawBuildings(gfx, ow.model, camX, camY);
+  drawBuildings(gfx, ow.model, camX, camY, clock);
   drawCharacters(gfx, ow, camX, camY, clock);
+  drawAtmosphere(gfx, ow.model, camX, camY, clock);
   drawBanner(gfx, ow.banner, clock);
 }
 
 function drawTiles(gfx: Gfx, model: MapModel, camX: number, camY: number, clock: number): void {
   const x0 = Math.floor(camX / TILE);
   const y0 = Math.floor(camY / TILE);
-  for (let ty = y0; ty < y0 + ROWS; ty++)
-    for (let tx = x0; tx < x0 + COLS; tx++) gfx.drawBitmap(animFrame(model.frames(tx, ty), clock), tx * TILE - camX, ty * TILE - camY);
+  const trees: { image: Bitmap; x: number; y: number }[] = [];
+  const lights: { id: TileId; x: number; y: number; seed: number }[] = [];
+  // Extra margin for overhanging branches and cast shadows.
+  for (let ty = y0 - 1; ty < y0 + ROWS + 2; ty++)
+    for (let tx = x0 - 1; tx < x0 + COLS + 1; tx++) {
+      const id = model.tile(tx, ty) ?? model.border;
+      const x = tx * TILE - camX;
+      const y = ty * TILE - camY;
+      const seed = Math.floor(hash(tx, ty, 1) * 16);
+      if (id === 'tree') {
+        const winter = model.base === 'snow' || (model.id === 'pfad_4' && ty < 16);
+        const short = (model.tile(tx, ty - 1) ?? model.border) !== 'tree';
+        const image = canopy(seed, winter, short);
+        const jitter = Math.floor(hash(tx, ty, 5) * 5) - 2;
+        const ground = (model.tile(tx, ty + 1) ?? model.border) !== 'tree';
+        const floor = winter ? '#26415d' : '#1b4942';
+        gfx.fillRect(x, y, TILE, TILE, floor);
+        if (ground) {
+          gfx.fillRect(x, y + 11, TILE, 5, winter ? '#91afd2' : '#4d9049');
+          gfx.fillRect(x, y + 14, TILE, 2, winter ? '#cce3fa' : '#68a14c');
+        }
+        const base = ground ? 16 : 14 + Math.floor(hash(tx, ty, 6) * 5);
+        trees.push({ image, x: x - 5 + jitter, y: y + base - image.h });
+      } else if (x > -TILE && x < gfx.width && y > -TILE && y < gfx.height) {
+        gfx.drawBitmap(animFrame(model.frames(tx, ty), clock, id, seed), x, y);
+      }
+      if (id === 'wall_window' || id === 'flame' || (id === 'ice_rock' && model.def.kind === 'cave'))
+        lights.push({ id, x, y, seed });
+    }
+
+  for (let ty = y0 - 1; ty < y0 + ROWS; ty++)
+    for (let tx = x0 - 1; tx < x0 + COLS; tx++) {
+      const id = model.tile(tx, ty);
+      if (!id || id === 'void') continue;
+      const x = tx * TILE - camX;
+      const y = ty * TILE - camY;
+      const below = model.tile(tx, ty + 1);
+      if (below && !TILE_META[below].solid) {
+        if (id === 'cliff' || id === 'cave_wall' || id === 'wall' || id === 'wall_window' || id === 'shelf') {
+          gfx.fillRect(x, y + 16, 16, 4, '#14203c47');
+          gfx.fillRect(x, y + 16, 16, 1, '#15213945');
+        } else if (id === 'table' || id === 'counter') {
+          gfx.fillRect(x + 3, y + 16, 16, 3, '#33233460');
+        }
+      }
+      if (id === 'rock' || id === 'ice_rock' || id === 'sign' || id === 'fence' || id === 'plant') {
+        gfx.drawBitmap(icon('shadow'), x + 5, y + 12, { alpha: 0.69 });
+      } else if (id === 'bridge' && below === 'water') {
+        gfx.fillRect(x, y + 16, 16, 6, '#12345c65');
+        gfx.fillRect(x, y + 16, 16, 2, '#15223770');
+      }
+      if (id === 'table' && model.tile(tx + 1, ty) !== 'table') gfx.fillRect(x + 16, y + 3, 3, 13, '#33233460');
+    }
+  for (const t of trees) gfx.drawBitmap(t.image, t.x + 7, t.y + 10, { tint: '#0d2a43', alpha: 0.35 });
+  for (const t of trees) gfx.drawBitmap(t.image, t.x, t.y);
+  if (model.def.kind === 'indoor') drawCutaway(gfx, model, camX, camY);
+  for (const light of lights) {
+    const { id, x, y, seed } = light;
+    if (id === 'wall_window') drawWindowLight(gfx, x, y);
+    else drawCrystalLight(gfx, x, y, clock + seed * 12, id === 'flame');
+  }
 }
 
-function drawBuildings(gfx: Gfx, model: MapModel, camX: number, camY: number): void {
+/** Timber wall caps and beams around a cutaway interior, leaving the exit mat open. */
+function drawCutaway(gfx: Gfx, model: MapModel, camX: number, camY: number): void {
+  const x = -camX;
+  const y = -camY;
+  const w = model.w * TILE;
+  const h = (model.h - 1) * TILE;
+  const log = (left: number, top: number, width: number, height: number) => {
+    gfx.fillRect(left, top, width, height, WOOD.deep);
+    gfx.fillRect(left + 1, top + 1, width - 2, height - 2, WOOD.dark);
+    gfx.fillRect(left + 1, top + 1, width - 3, 1, WOOD.light);
+    gfx.fillRect(left + 1, top + 2, 1, height - 4, WOOD.mid);
+  };
+  log(x - 5, y - 6, w + 10, 6);
+  for (const left of [x - 5, x + w]) {
+    log(left, y, 5, h + 7);
+    for (let j = 0; j <= h; j += 32) log(left - 1, y + j - 2, 7, 7);
+  }
+  for (let i = 0; i < model.w; i++) {
+    if (model.tile(i, model.h - 1) === 'void') log(x + i * TILE, y + h, TILE, 6);
+  }
+  gfx.fillRect(x, y + TILE, 4, h - TILE, '#161b3c38');
+  gfx.fillRect(x + w - 4, y + TILE, 4, h - TILE, '#161b3c38');
+}
+
+function drawBuildings(gfx: Gfx, model: MapModel, camX: number, camY: number, clock: number): void {
   for (const b of model.def.buildings ?? []) {
     const sx = b.x * TILE - camX;
     const sy = b.y * TILE - camY;
-    if (sx > gfx.width || sy > gfx.height || sx + b.w * TILE < 0 || sy + b.h * TILE < 0) continue;
-    gfx.drawBitmap(buildingBitmap(b.style, b.w, b.h, b.door.dx), sx, sy);
+    if (sx >= gfx.width || sy > gfx.height + 20 || sx + b.w * TILE + 12 < 0 || sy + b.h * TILE + 10 < 0) continue;
+    const image = buildingBitmap(b.style, b.w, b.h, b.door.dx, model.base === 'snow');
+    gfx.drawBitmap(image, sx + 10, sy + 8, { tint: '#13233f', alpha: 0.32 });
+    gfx.drawBitmap(image, sx + 3, sy + 3, { tint: '#142138', alpha: 0.31 });
+    gfx.drawBitmap(image, sx, sy);
+    if (b.style.startsWith('house_') && b.w >= 4) {
+      const chimney = sx + (b.door.dx >= b.w / 2 ? 1 : b.w - 2) * TILE + 7;
+      for (let i = 0; i < 5; i++) {
+        const age = ((clock + 20 * i + b.x * 7) % 100) / 100;
+        const x = chimney + age * 9 + Math.sin(age * 10) * 2;
+        const y = sy + 2 - age * 20;
+        gfx.fillRect(x, y, 2 + age * 4, 2 + age * 3, `rgba(253,239,219,${0.57 * (1 - age)})`);
+      }
+    }
   }
 }
 
@@ -66,7 +171,7 @@ function drawCharacters(gfx: Gfx, ow: OverworldScene, camX: number, camY: number
   const model = ow.model;
   const tallOverlay = (tx: number, ty: number) => {
     const id: TileId | null = model.tile(tx, ty);
-    const over = id && TILE_META[id].tall ? tileOverlay(id) : null;
+    const over = id && TILE_META[id].tall ? tileOverlay(id, tx, ty) : null;
     if (over) gfx.drawBitmap(over, tx * TILE - camX, ty * TILE - camY);
   };
   const list: Drawable[] = [];
@@ -88,8 +193,22 @@ function drawCharacters(gfx: Gfx, ow: OverworldScene, camX: number, camY: number
       draw: () => {
         const sx = a.pixelX() - camX;
         const sy = a.pixelY() - camY;
-        if (a.jumping) gfx.drawBitmap(icon('shadow'), sx, sy + 8);
-        gfx.drawBitmap(charFrame(a.sprite, a.facing, a.frame(clock)), sx, sy + SPRITE_DY - a.lift());
+        const sprite = charFrame(a.sprite, a.facing, a.frame(clock));
+        const tx = Math.round(a.pixelX() / TILE);
+        const ty = Math.round(a.pixelY() / TILE);
+        if (model.tile(tx, ty + 1) === 'water' && !a.jumping) {
+          // Broken reflection, clipped to the water directly south of the bank.
+          const bank = (ty + 1) * TILE - camY;
+          gfx.clipped(tx * TILE - camX, bank, TILE, TILE, () => {
+            for (let row = 0; row < 8; row++) {
+              const dx = Math.sin(clock / 10 + row * 1.7) * 1.5;
+              const src = { x: 0, y: sprite.h - 2 - 2 * row, w: sprite.w, h: 2 };
+              gfx.drawBitmap(sprite, sx + dx, bank + row * 2, { src, alpha: 0.42 - row * 0.04 });
+            }
+          });
+        }
+        gfx.drawBitmap(icon('shadow'), sx + (a.jumping ? 0 : 2), sy + 9);
+        gfx.drawBitmap(sprite, sx, sy + SPRITE_DY - a.lift());
         if (a.jumping) return;
         tallOverlay(a.x, a.y);
         if (a.moving) tallOverlay(a.fromX, a.fromY);
@@ -104,14 +223,29 @@ function drawCharacters(gfx: Gfx, ow: OverworldScene, camX: number, camY: number
   }
 }
 
+const mountains = bitmapFromRows([
+  '...........yy...',
+  '.....w....yyyy..',
+  '....wwc....yy...',
+  '...wwwcc........',
+  '...wwbcc...w....',
+  '..wbabbbc.wwc...',
+  '..aaabbbcwbbc...',
+  '.aabbbbbbaabbc..',
+  '.abbbaaaabbbbbc.',
+  'abbaaaaaabbbbbbc',
+  '...yyyyyyyyyy...',
+], { w: '#fff8d5', c: '#abd4d3', a: '#74c5ae', b: '#398292', y: '#ffc567' });
+
 /** The banner runs on the global frame clock, so it keeps sliding while a dialog covers the overworld. */
 function drawBanner(gfx: Gfx, banner: Banner | null, clock: number): void {
   const t = banner ? clock - banner.start : BANNER_FRAMES;
   if (!banner || t >= BANNER_FRAMES) return;
-  const w = gfx.measureText(banner.text) + 22;
+  const w = gfx.measureText(banner.text) + 37;
   const h = 24;
   const hidden = t < BANNER_SLIDE ? 1 - t / BANNER_SLIDE : t > BANNER_FRAMES - BANNER_SLIDE ? (t - (BANNER_FRAMES - BANNER_SLIDE)) / BANNER_SLIDE : 0;
   const y = 3 - Math.round(hidden * (h + 4));
-  gfx.drawWindow(3, y, w, h);
-  gfx.drawText(banner.text, 14, y + 4);
+  gfx.drawWindow(3, y, w, h, 'dark');
+  gfx.drawBitmap(mountains, 10, y + 6);
+  gfx.drawText(banner.text, 30, y + 4, { color: '#fff5d6', shadow: '#0e2131' });
 }

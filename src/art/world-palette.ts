@@ -4,29 +4,29 @@
  */
 import { type Bitmap, bitmapFromRows, blit, createBitmap, getPixel, parseColor, type Rgba, setPixel } from '../core/bitmap';
 
-export const GRASS = { hi: '#c0f090', light: '#98e070', base: '#78c850', mid: '#58a840', dark: '#408830', deep: '#2c6030', deepest: '#1c4020' } as const;
+export const GRASS = { hi: '#edf590', light: '#c1df65', base: '#8ac052', mid: '#5ca64e', dark: '#387c4d', deep: '#235d4d', deepest: '#143e41' } as const;
 /** Foliage: cooler and deeper than ground grass so trees separate from it. */
-export const TREE = { hi: '#a0dc78', light: '#70bc50', base: '#509c40', mid: '#3c8038', dark: '#2c6430', deep: '#204c28', outline: '#163420' } as const;
-export const PATH = { hi: '#f8e8c0', light: '#f0d8a0', base: '#e0c088', mid: '#c8a470', dark: '#a88458', deep: '#806040' } as const;
-export const SAND = { hi: '#fffae0', light: '#f8f0c8', base: '#f0e0a8', mid: '#e0cc88', dark: '#c8b070', deep: '#a08c58' } as const;
-export const WATER = { foam: '#f0fcff', hi: '#b8e8ff', light: '#80c4f8', base: '#5c9cec', mid: '#4884d8', dark: '#3468b8', deep: '#284c90' } as const;
-export const SNOW = { white: '#ffffff', base: '#f0f4fc', mid: '#dce6f6', dark: '#b8c8e4', deep: '#8ca0c8' } as const;
-export const ICE = { hi: '#ffffff', light: '#d8f8ff', base: '#a8e0f4', mid: '#78c4e8', dark: '#4c98c8', deep: '#306c98' } as const;
-export const WOOD = { hi: '#f0c888', light: '#d8a868', base: '#c08850', mid: '#a06c3c', dark: '#7c4c2c', deep: '#58331c' } as const;
-export const STONE = { hi: '#f8f8f0', light: '#dcdcd4', base: '#bcbcb4', mid: '#9c9c96', dark: '#76767a', deep: '#54545c' } as const;
+export const TREE = { hi: '#d9e573', light: '#90c454', base: '#5ba054', mid: '#317b52', dark: '#205652', deep: '#163e46', outline: '#122e3c' } as const;
+export const PATH = { hi: '#fff3c0', light: '#f3cc89', base: '#e6ba79', mid: '#d89d66', dark: '#b67653', deep: '#754d45' } as const;
+export const SAND = { hi: '#fff9df', light: '#fff0b9', base: '#f9df9a', mid: '#eac582', dark: '#d29d66', deep: '#a26b53' } as const;
+export const WATER = { foam: '#efffff', hi: '#a1f4e4', light: '#56ddce', base: '#22b5b6', mid: '#1a97a7', dark: '#23738e', deep: '#1c465f' } as const;
+export const SNOW = { white: '#fffef2', base: '#e8f6ff', mid: '#cce3fa', dark: '#9ebbe0', deep: '#647eac' } as const;
+export const ICE = { hi: '#ffffff', light: '#c3fbff', base: '#78e0fb', mid: '#44b8ee', dark: '#357bd3', deep: '#37458d' } as const;
+export const WOOD = { hi: '#f8c478', light: '#de9856', base: '#bc7346', mid: '#98503a', dark: '#733634', deep: '#422735' } as const;
+export const STONE = { hi: '#fff1c8', light: '#dfd7bd', base: '#b2afb1', mid: '#7b8093', dark: '#56617e', deep: '#353b57' } as const;
 /** Warm alpine rock for cliffs and cave mouths. */
-export const ROCK = { hi: '#e8dcc0', light: '#cab898', base: '#ac9a7c', mid: '#8e7c64', dark: '#6c5c4c', deep: '#4a3e36' } as const;
-export const CAVE = { light: '#bca484', base: '#a48c6c', mid: '#8a7256', dark: '#6c5842', deep: '#4c3e30', deepest: '#2e261e' } as const;
-export const FLOWER = { red: '#f05860', redDark: '#b83040', yellow: '#f8d840', yellowDark: '#d8a020', white: '#fcfcf8', whiteShade: '#c8d0e0', blue: '#6c8cf8', blueDark: '#3c58c0' } as const;
+export const ROCK = { hi: '#f6deb4', light: '#dcb293', base: '#ae8c83', mid: '#896c70', dark: '#59485f', deep: '#352d47' } as const;
+export const CAVE = { light: '#af9eba', base: '#827797', mid: '#625981', dark: '#494265', deep: '#2a2c50', deepest: '#171a34' } as const;
+export const FLOWER = { red: '#ff6750', redDark: '#be3a49', yellow: '#ffe244', yellowDark: '#db8227', white: '#fffbea', whiteShade: '#d7c7d9', blue: '#8799ff', blueDark: '#5b4cc6' } as const;
 export const FLAME = { core: '#fffce0', inner: '#ffe068', mid: '#ffa040', outer: '#f06040', rose: '#e83c78', deep: '#a82858' } as const;
 export const INDOOR = {
   wallHi: '#fcf6e4', wall: '#f0e4c8', wallMid: '#dccaa4', wallDark: '#bca684',
   trim: '#9c6c48', trimDark: '#6c4630', trimHi: '#c8946a',
-  floorHi: '#f2d0a0', floor: '#e0b480', floorMid: '#cc9c6c', floorDark: '#a87a50',
-  tileA: '#fafaf2', tileB: '#c8d8ec', tileLine: '#a4b4cc', tileShade: '#e4e8ec',
-  carpet: '#d0484c', carpetMid: '#b03440', carpetDark: '#882430', carpetGold: '#f0c048', carpetGoldDark: '#c08c28',
+  floorHi: '#f5b76e', floor: '#d18a5b', floorMid: '#b66f4b', floorDark: '#8f5142',
+  tileA: '#f4eacc', tileB: '#d4d7c5', tileLine: '#b4baa9', tileShade: '#e4e8ec',
+  carpet: '#c34741', carpetMid: '#a63742', carpetDark: '#702441', carpetGold: '#f0c048', carpetGoldDark: '#c08c28',
   hall: '#dfe2ec', hallMid: '#c4cadc', hallDark: '#9ea6c0', hallLine: '#848ca8', hallHi: '#f8f8ff', hallInlay: '#5c6c9c',
-  glass: '#a8dcf8', glassDark: '#70acdc', glassHi: '#f0faff',
+  glass: '#70c9dc', glassDark: '#30759a', glassHi: '#fff5c7',
   teal: '#40b0a8', tealMid: '#38a098', tealDark: '#287c78', tealDeep: '#1c5450', tealLight: '#88dcd0',
   metal: '#c8ccd8', metalMid: '#a0a4b4', metalDark: '#6c7084', metalDeep: '#484c5c',
   screen: '#48d0b8', screenHi: '#b8fff0', screenDark: '#208878',

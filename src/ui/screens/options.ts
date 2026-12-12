@@ -6,7 +6,7 @@ import { icon } from '../../art';
 import type { GameContext, Gfx } from '../../core/contracts';
 import type { Options } from '../../core/types';
 import {
-  drawBackdrop, drawHeader, drawRowHighlight, labelText, ListCursor, PAL, promptBox, Screen, shade, text,
+  drawBackdrop, drawHeader, drawRowHighlight, labelText, ListCursor, PAL, promptBox, Screen, text,
 } from './common';
 import { runSaveTransfer } from './transfer';
 
@@ -103,13 +103,13 @@ class OptionsScreen extends Screen {
       const selected = i === this.cursor.index;
       if (selected) {
         drawRowHighlight(gfx, x + 3, ry, w - 6, rowH);
-        gfx.drawBitmap(icon('cursor'), x + 6, ry + 6);
+        gfx.drawBitmap(icon('cursor'), x + 6, ry + 4);
       }
       if (row.id === 'transfer' || row.id === 'back') {
-        text(gfx, row.label, x + 18, ry + 2);
+        text(gfx, row.label, x + 18, ry);
         return;
       }
-      labelText(gfx, row.label, x + 18, ry + 2);
+      labelText(gfx, row.label, x + 18, ry);
       const vx = x + VALUE_X;
       if (row.id === 'speed') drawChoice(gfx, vx, ry, SPEEDS.map((s) => SPEED_NAMES[s]), SPEEDS.indexOf(o.textSpeed));
       else if (row.id === 'anims') drawChoice(gfx, vx, ry, ['an', 'aus'], o.battleAnims ? 0 : 1);
@@ -123,21 +123,23 @@ class OptionsScreen extends Screen {
 function drawChoice(gfx: Gfx, x: number, y: number, labels: readonly string[], index: number): void {
   const label = labels[index] ?? '';
   const w = 90;
-  if (index > 0) text(gfx, '<', x, y + 2);
-  text(gfx, label, x + w / 2, y + 2, 'center');
-  if (index < labels.length - 1) text(gfx, '>', x + w, y + 2, 'right');
+  if (index > 0) gfx.drawBitmap(icon('cursor'), x, y + 4, { flipX: true });
+  text(gfx, label, x + w / 2, y, 'center');
+  if (index < labels.length - 1) gfx.drawBitmap(icon('cursor'), x + w - 8, y + 4);
 }
 
 /** 10 segments + number. */
 function drawVolume(gfx: Gfx, x: number, y: number, value: number, selected: boolean): void {
   for (let i = 0; i < 10; i++) {
     const on = i < value;
-    const h = 4 + Math.floor(i / 2);
+    const h = 5 + Math.floor(i / 2);
     const sx = x + i * 7;
-    const color = on ? (selected ? PAL.accent : PAL.frame) : shade(PAL.inner, 1.3);
-    gfx.fillRect(sx, y + 14 - h, 5, h, color);
+    const sy = y + 13 - h;
+    gfx.fillRect(sx, sy, 5, h, on ? PAL.ink : '#c8bfa7');
+    gfx.fillRect(sx + 1, sy + 1, 3, h - 2, on ? (selected ? '#eb7539' : '#259285') : '#ece0c4');
+    if (on) gfx.fillRect(sx + 1, sy + 1, 3, 1, selected ? PAL.gold : PAL.inner);
   }
-  text(gfx, String(value), x + 90, y + 2, 'right');
+  text(gfx, String(value), x + 90, y, 'right');
 }
 
 export function runOptions(g: GameContext): Promise<void> {

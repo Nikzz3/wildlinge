@@ -1,13 +1,12 @@
-/** Overworld → battle transition: the screen flashes, then black stripes wipe in from alternating sides. */
+/** A crystal of warm light expands from the player, then closes to black. */
 import type { GameContext, Gfx, Scene } from '../../core/contracts';
-
-const STRIPES = 10;
+import { line } from './effects';
 
 export class BattleTransition implements Scene {
   readonly name = 'battle-transition';
   readonly overlay = true;
   private frame = 0;
-  private readonly flashFrames: number;
+  private readonly glowFrames: number;
   private readonly wipeFrames: number;
 
   /** onDone runs inside update() on the last (fully black) frame — replace this scene there. */
@@ -15,7 +14,7 @@ export class BattleTransition implements Scene {
     private readonly g: GameContext,
     private readonly onDone: () => void,
   ) {
-    this.flashFrames = g.testMode ? 2 : 36;
+    this.glowFrames = g.testMode ? 2 : 36;
     this.wipeFrames = g.testMode ? 3 : 30;
   }
 
@@ -25,23 +24,32 @@ export class BattleTransition implements Scene {
 
   update(): void {
     this.frame++;
-    if (this.frame === this.flashFrames + this.wipeFrames) this.onDone();
+    if (this.frame === this.glowFrames + this.wipeFrames) this.onDone();
   }
 
   render(gfx: Gfx): void {
-    if (this.frame < this.flashFrames) {
-      // three white pulses
-      const phase = (this.frame % 12) / 12;
-      gfx.overlay('#ffffff', phase < 0.5 ? phase * 1.6 : (1 - phase) * 1.6);
+    const cx = gfx.width / 2;
+    const cy = gfx.height / 2;
+    if (this.frame < this.glowFrames) {
+      const t = this.frame / this.glowFrames;
+      gfx.overlay('#fff3bf', Math.sin(Math.PI * t) * 0.36);
+      for (const radius of [2 * t * t, 2 * t * t - 0.1]) {
+        if (radius <= 0) continue;
+        for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+          line(gfx, cx, cy + dy * radius * cy, cx + dx * radius * cx, cy, '#fff5c9');
+        }
+      }
       return;
     }
-    const t = Math.min(1, (this.frame - this.flashFrames) / this.wipeFrames);
-    const h = gfx.height / STRIPES;
-    for (let i = 0; i < STRIPES; i++) {
-      const local = Math.max(0, Math.min(1, t * 1.5 - (i / STRIPES) * 0.5));
-      const w = Math.ceil(gfx.width * local);
-      const x = i % 2 === 0 ? 0 : gfx.width - w;
-      gfx.fillRect(x, Math.floor(i * h), w, Math.ceil(h), '#000000');
+    const t = (this.frame - this.glowFrames) / this.wipeFrames;
+    for (let y = 0; y < gfx.height; y++) {
+      const x = Math.round(cx * (2 * t - 1 + Math.abs(y - cy) / cy) + 7 * t);
+      for (const [inset, color] of [[0, '#ffc46b'], [2, '#18525b'], [7, '#000000']] as const) {
+        const w = x - inset;
+        if (w <= 0) continue;
+        gfx.fillRect(0, y, w, 1, color);
+        gfx.fillRect(gfx.width - w, y, w, 1, color);
+      }
     }
   }
 }

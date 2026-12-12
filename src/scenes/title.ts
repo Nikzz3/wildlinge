@@ -19,12 +19,12 @@ const LEGEND_DX = 5;
 /** Height of the face above the sprite's bottom edge (the sparkle ring bursts from there). */
 const LEGEND_FACE_Y = 32;
 
-const LOGO_Y = 6;
-const LETTER_DELAY = 5;
+const LOGO_Y = 2;
+const LETTER_DELAY = 3;
 const DROP_FRAMES = 24;
-const SUBTITLE_AT = 64;
-const REVEAL_AT = 84;
-const REVEAL_FRAMES = 48;
+const SUBTITLE_AT = 41;
+const REVEAL_AT = 57;
+const REVEAL_FRAMES = 42;
 const READY_AT = 140;
 const SHINE_EVERY = 300;
 
@@ -38,8 +38,8 @@ interface Entry {
   h: number;
 }
 
-const MENU_X = 20;
-const MENU_W = 200;
+const MENU_X = 22;
+const MENU_W = 196;
 const ROW_H = 24;
 const CONTINUE_H = 52;
 const MENU_GAP = 3;
@@ -175,11 +175,11 @@ class TitleScene implements Scene {
     drawPanoramaBack(gfx, f);
     this.drawLegend(gfx, f);
     drawPanoramaFront(gfx, f);
-    if (this.mode !== 'attract') gfx.overlay('#100818', 0.5);
+    if (this.mode !== 'attract') gfx.overlay('#07182c', 0.62);
     this.drawLogo(gfx);
     if (this.mode === 'attract') this.drawPrompt(gfx, f);
     else if (this.mode !== 'confirm') this.drawMenu(gfx, g);
-    if (this.t >= READY_AT) gfx.drawText(`v${VERSION}`, 237, 144, { align: 'right', color: '#a890b8', shadow: '#140a20' });
+    if (this.t >= READY_AT && this.mode === 'attract') gfx.drawText(`v${VERSION}`, 235, 143, { align: 'right', color: '#b2cada', shadow: '#081426' });
   }
 
   private drawLegend(gfx: Gfx, f: number): void {
@@ -218,10 +218,18 @@ class TitleScene implements Scene {
       drawShine(gfx, logo, x, LOGO_Y, Math.round(((since % SHINE_EVERY) / 50) * (logo.w + 20)) - 10);
     }
     if (this.t >= SUBTITLE_AT) {
-      const y = LOGO_Y + logo.h - 2;
+      const y = LOGO_Y + logo.h - 5;
       const text = 'Alpenglühen';
       const half = Math.ceil(gfx.measureText(text) / 2);
-      gfx.drawText(text, 120, y, { align: 'center', color: '#ffe8c0', shadow: '#5a1c3c' });
+      gfx.fillRect(120 - half - 5, y + 1, 2 * half + 10, 14, '#182340');
+      for (const sign of [-1, 1]) {
+        for (let j = -6; j <= 6; j++) {
+          const length = 11 - Math.abs(j);
+          gfx.fillRect(120 + sign * (half + 5) - (sign < 0 ? length : 0), y + 8 + j, length, 1, '#182340');
+        }
+        gfx.fillRect(120 + sign * (half + 29) - 9, y + 8, 18, 1, '#ffce66');
+      }
+      gfx.drawText(text, 120, y, { align: 'center', color: '#fff3cc', shadow: '#4a2f40' });
       const tw = Math.sin(this.t / 16) > 0 ? 2 : 1;
       sparkle(gfx, 120 - half - 9, y + 8, tw, '#f8b060', '#fff8e0');
       sparkle(gfx, 120 + half + 9, y + 8, 3 - tw, '#f8b060', '#fff8e0');
@@ -230,31 +238,37 @@ class TitleScene implements Scene {
 
   private drawPrompt(gfx: Gfx, f: number): void {
     if (this.t < READY_AT) return;
-    if (f % 60 < 40) gfx.drawText('Drücke START', 120, 118, { align: 'center', color: '#fff8e8', shadow: '#3a1838' });
-    const line = '2026 Wildlinge-Team';
-    const w = gfx.measureText(line) + 10;
-    const x = Math.round(120 - w / 2);
-    gfx.drawBitmap(copyrightSign(), x, 145, { tint: '#c8b0d0' });
-    gfx.drawText(line, x + 10, 140, { color: '#c8b0d0', shadow: '#140a20' });
+    const pulse = Math.round(Math.sin(f / 19) * 2);
+    gfx.drawWindow(70, 116, 100, 22, 'dark');
+    gfx.drawText('Drücke START', 120, 119, { align: 'center', color: '#fff9e0', shadow: '#07182c' });
+    for (const side of [-1, 1]) {
+      for (let d = -3; d <= 3; d++) {
+        const x = 120 + side * (39 + Math.abs(d) - pulse);
+        gfx.fillRect(x, 127 + d, 2, 1, '#ffcb69');
+      }
+    }
+    gfx.fillRect(0, 141, 240, 19, '#07192cbf');
+    gfx.drawBitmap(copyrightSign(), 5, 148, { tint: '#b2cada' });
+    gfx.drawText('2026 Wildlinge-Team', 15, 143, { color: '#b2cada', shadow: '#081426' });
   }
 
   private drawMenu(gfx: Gfx, g: GameContext): void {
     const total = this.entries.reduce((n, e) => n + e.h + MENU_GAP, -MENU_GAP);
-    let y = Math.max(48, Math.round(104 - total / 2));
+    let y = Math.round((205 - total) / 2);
     this.entries.forEach((e, i) => {
       const selected = i === this.index;
-      gfx.drawWindow(MENU_X, y, MENU_W, e.h);
-      if (selected) gfx.strokeRect(MENU_X + 2, y + 2, MENU_W - 4, e.h - 4, '#e86030');
+      gfx.drawWindow(MENU_X, y, MENU_W, e.h, selected ? 'light' : 'dark');
       if (selected) gfx.drawBitmap(icon('cursor'), MENU_X + 9, y + 8);
-      gfx.drawText(e.label, MENU_X + 20, y + 4, selected ? { color: '#c04020' } : {});
-      if (e.id === 'continue') this.drawSaveSummary(gfx, g, y);
+      gfx.drawText(e.label, MENU_X + 20, y + 4, selected ? { color: COLORS.windowFrame } : { color: COLORS.textLight, shadow: COLORS.darkFrame });
+      if (e.id === 'continue') this.drawSaveSummary(gfx, g, y, selected);
       y += e.h + MENU_GAP;
     });
   }
 
-  private drawSaveSummary(gfx: Gfx, g: GameContext, y: number): void {
+  private drawSaveSummary(gfx: Gfx, g: GameContext, y: number, selected: boolean): void {
     const s = g.state;
-    const label = { color: COLORS.windowFrame };
+    const label = selected ? { color: COLORS.windowFrame } : { color: '#98d5d1', shadow: COLORS.darkFrame };
+    const valueStyle = selected ? {} : { color: COLORS.textLight, shadow: COLORS.darkFrame };
     const rows: [string, string, 0 | 1][] = [
       ['Name', s.playerName, 0],
       ['Lexikon', String(s.dexCaught.length), 1],
@@ -267,7 +281,7 @@ class TitleScene implements Scene {
       gfx.drawText(key, x, rowY, label);
       // clipped so an unusually wide value can never run into its label
       const left = x + gfx.measureText(key) + 4;
-      gfx.clipped(left, rowY, right - left + 2, gfx.lineHeight, () => gfx.drawText(value, right, rowY, { align: 'right' }));
+      gfx.clipped(left, rowY, right - left + 2, gfx.lineHeight, () => gfx.drawText(value, right, rowY, { ...valueStyle, align: 'right' }));
     });
   }
 }

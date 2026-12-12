@@ -1,6 +1,6 @@
 /** Evolution sequence: white silhouettes alternate with an accelerating rhythm; B cancels. */
 import { creatureSprite } from '../art';
-import type { Bitmap } from '../core/bitmap';
+import { type Bitmap, createBitmap, getPixel, setPixel } from '../core/bitmap';
 import type { GameContext, Gfx, Scene } from '../core/contracts';
 import { displayName, evolve, movesLearnedAt } from '../creature';
 import { getSpecies } from '../data';
@@ -8,14 +8,36 @@ import { COLORS } from '../engine/gfx';
 import { DIALOG } from '../engine/ui';
 import { markCaught } from '../state';
 import { learnMoveFlow } from '../ui/screens';
-import { clamp01, drawCentered, fillDisc, fillEllipse, gradientBitmap, hash01, lazy, sparkle, withAlpha } from './fx';
+import { clamp01, drawCentered, fillEllipse, hash01, lazy, sparkle, withAlpha } from './fx';
+import { morningValley } from './alvenland';
 
 const CX = 120;
 const CY = 58;
 
 type Phase = 'idle' | 'morph' | 'cancel' | 'reveal' | 'done';
 
-const background = lazy(() => gradientBitmap(240, 160, ['#0a0e24', '#10183a', '#18244c', '#22305a', '#2a3a62']));
+// The valley after dark. Vertical bands of light double back on themselves over the water.
+const background = lazy(() => {
+  const b = createBitmap(240, DIALOG.y);
+  const valley = morningValley();
+  for (let y = 0; y < b.h; y++) {
+    for (let x = 0; x < b.w; x++) {
+      const [r, g, blue] = getPixel(valley, x, y + 24);
+      const t = x + y * 0.16;
+      const band = 24 + 10 * Math.sin(t / 30) + 8 * Math.sin(t / 9 + Math.cos(t / 17));
+      const d = y - band;
+      const curtain = clamp01(1 - Math.abs(d) / (d > 0 ? 6 : 38)) * (0.35 + hash01(x) * 0.35);
+      const light = Math.exp(-(((x - CX) / 48) ** 2 + ((y - CY) / 32) ** 2));
+      const wave = y >= 87 ? hash01(Math.floor(x / 6) + y * 137) * 0.24 : 0;
+      setPixel(b, x, y, [
+        r * 0.08 + light * 43 + curtain * 32,
+        g * (0.15 + wave) + light * 93 + curtain * 155,
+        blue * (0.32 + wave) + light * 118 + curtain * 136, 255,
+      ]);
+    }
+  }
+  return b;
+});
 
 interface Timing {
   whiten: number;
@@ -83,8 +105,20 @@ class EvolutionScene implements Scene {
     const intensity =
       this.phase === 'morph' ? clamp01(this.t / (whiten + morph)) : this.phase === 'reveal' ? 1 - this.t / settle : 0;
     this.drawRays(gfx, g.frame, intensity);
-    fillEllipse(gfx, CX, CY + 30, 30, 6, withAlpha('#5878c0', 0.35));
-    fillDisc(gfx, CX, CY, 34, withAlpha('#c8d8ff', 0.06 + intensity * 0.2));
+    for (let i = 0; i < 60; i++) {
+      const twinkle = Math.sin(g.frame / 22 + i * 3.4);
+      const x = hash01(i + 809) * 240;
+      const y = hash01(i + 239) * 51;
+      if (twinkle > 0.9 && i % 3 === 0) sparkle(gfx, x, y, 1, '#80dafa');
+      else gfx.fillRect(x, y, 1, 1, withAlpha('#bcffff', 0.48 + twinkle * 0.42));
+    }
+    // Ripples spread beneath the levitating creature.
+    for (let i = 0; i < 3; i++) {
+      const t = ((g.frame + i * 36) % 108) / 108;
+      const width = 12 + 51 * t;
+      fillEllipse(gfx, CX, CY + 34, width, width / 6, withAlpha('#75f2ff', 0.72 * (1 - t)));
+      fillEllipse(gfx, CX, CY + 34, width - 2, width / 6 - 1, withAlpha('#124578', 0.95 * (1 - t)));
+    }
 
     switch (this.phase) {
       case 'idle':
@@ -141,9 +175,10 @@ class EvolutionScene implements Scene {
       const a = (i / rays) * Math.PI * 2 + frame * 0.01;
       const cos = Math.cos(a);
       const sin = Math.sin(a);
-      for (let r = 28; r < 150; r += 2) {
+      for (let r = 18; r < 150; r++) {
         const alpha = intensity * 0.45 * (1 - r / 150);
-        gfx.fillRect(Math.round(CX + cos * r), Math.round(CY + sin * r), 1, 1, withAlpha('#d8e4ff', alpha));
+        const thickness = Math.round(1 + r * 0.08);
+        gfx.fillRect(CX + cos * r - thickness / 2, CY + sin * r - thickness / 2, thickness, thickness, withAlpha('#9af5ff', alpha / 5));
       }
     }
   }

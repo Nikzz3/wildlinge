@@ -5,7 +5,7 @@ import { displayName, maxHp } from '../../creature';
 import { getItem } from '../../data';
 import {
   choose, colorText, drawBackdrop, drawCreatureIcon, drawHpBar, drawStatusPill, labelText, mutedText, PAL, promptBox,
-  Screen, shade, text,
+  Screen, text,
 } from './common';
 import { isHealthy, type ItemPreview, itemPreview } from './logic';
 import { openSummary } from './summary';
@@ -38,21 +38,22 @@ function cardPos(i: number): { x: number; y: number } {
 
 type CardLook = 'normal' | 'selected' | 'fainted' | 'swap';
 
-const CARD_COLORS: Record<CardLook, { frame: string; inner: string; fill: string }> = {
-  normal: { frame: PAL.frame, inner: PAL.inner, fill: PAL.fill },
-  selected: { frame: '#b84020', inner: '#f0a070', fill: '#fff2dc' },
-  fainted: { frame: '#585858', inner: '#a8a8a0', fill: '#d4d4cc' },
-  swap: { frame: '#2858a8', inner: '#88a8e0', fill: '#e6eeff' },
-};
-
 function drawCard(gfx: Gfx, x: number, y: number, look: CardLook): void {
-  const c = CARD_COLORS[look];
-  gfx.fillRect(x + 1, y, CARD_W - 2, CARD_H, c.frame);
-  gfx.fillRect(x, y + 1, CARD_W, CARD_H - 2, c.frame);
-  gfx.fillRect(x + 2, y + 2, CARD_W - 4, CARD_H - 4, c.inner);
-  gfx.fillRect(x + 3, y + 3, CARD_W - 6, CARD_H - 6, c.fill);
-  // soft colored strip behind the icon
-  gfx.fillRect(x + 3, y + 3, 26, CARD_H - 6, shade(c.inner, 1.45));
+  gfx.drawWindow(x, y, CARD_W, CARD_H);
+  const selected = look === 'selected';
+  const swap = look === 'swap';
+  const strip = selected ? PAL.gold : swap ? '#79bcf1' : look === 'fainted' ? '#c5caca' : '#b2dfcf';
+  if (selected || swap) {
+    gfx.fillRect(x + 3, y + 3, CARD_W - 6, 12, selected ? PAL.highlight : '#c2e5ff');
+    gfx.fillRect(x + 3, y + 15, CARD_W - 6, 1, strip);
+    gfx.fillRect(x + 3, y + 1, CARD_W - 6, 1, strip);
+  }
+  // Folded colour tab behind the sprite and a narrow contact shadow under its feet.
+  gfx.fillRect(x + 3, y + 3, 26, 21, strip);
+  gfx.fillRect(x + 3, y + 24, 24, 2, strip);
+  gfx.fillRect(x + 3, y + 26, 22, 1, strip);
+  gfx.fillRect(x + 7, y + 23, 17, 2, '#172c4538');
+  gfx.fillRect(x + 31, y + 27, CARD_W - 37, 1, '#907b5542');
 }
 
 class PartyScreen extends Screen {
@@ -208,11 +209,7 @@ class PartyScreen extends Screen {
     for (let i = 0; i < SLOTS; i++) {
       const { x, y } = cardPos(i);
       const c = party[i];
-      if (!c) {
-        gfx.fillRect(x + 1, y + 1, CARD_W - 2, CARD_H - 2, '#28586040');
-        gfx.strokeRect(x + 1, y + 1, CARD_W - 2, CARD_H - 2, '#f8f8f060');
-        continue;
-      }
+      if (!c) continue;
       this.renderCard(gfx, g, c, i, x, y);
     }
     if (party.length === 0) promptBox(gfx, 'Du hast noch keine Wildlinge.', 128, 32, 'B Zurück');
@@ -226,14 +223,14 @@ class PartyScreen extends Screen {
     drawCard(gfx, x, y, look);
     drawCreatureIcon(gfx, g, c.species, x + 4, y + 3, { active: selected, still: fainted, alpha: fainted ? 0.55 : 1 });
     const nameColor = fainted ? '#686868' : PAL.ink;
-    colorText(gfx, displayName(c), x + 32, y + 0, nameColor);
+    colorText(gfx, displayName(c), x + 32, y + 1, nameColor);
     const lv = `Lv${c.level}`;
-    labelText(gfx, lv, x + 32, y + 13);
+    labelText(gfx, lv, x + 32, y + 12);
     if (this.item) {
       const p = this.preview(c, this.item);
-      if (p.ok) colorText(gfx, p.label, x + CARD_W - 6, y + 13, PAL.good, 'right');
-      else mutedText(gfx, p.label, x + CARD_W - 6, y + 13, 'right');
-    } else drawStatusPill(gfx, x + PILL_X, y + 16, c);
+      if (p.ok) colorText(gfx, p.label, x + CARD_W - 6, y + 12, PAL.good, 'right');
+      else mutedText(gfx, p.label, x + CARD_W - 6, y + 12, 'right');
+    } else drawStatusPill(gfx, x + PILL_X, y + 15, c);
     if (this.mode.kind === 'battleSwitch' && i === this.mode.activeIndex) {
       // right after the level; skipped only if a 3-digit level and a status pill leave no room
       const ax = x + 32 + gfx.measureText(lv) + 3;
@@ -241,9 +238,9 @@ class PartyScreen extends Screen {
       if (!hasPill || ax + gfx.measureText('AKTIV') + 2 <= x + PILL_X) colorText(gfx, 'AKTIV', ax, y + 13, PAL.accent);
     }
     const max = maxHp(c);
-    labelText(gfx, 'LP', x + 6, y + 25);
-    drawHpBar(gfx, x + 20, y + 32, 46, Math.max(0, c.hp), max);
-    text(gfx, `${Math.max(0, c.hp)}/${max}`, x + CARD_W - 6, y + 25, 'right');
+    labelText(gfx, 'LP', x + 6, y + 24);
+    drawHpBar(gfx, x + 20, y + 31, 46, Math.max(0, c.hp), max);
+    text(gfx, `${Math.max(0, c.hp)}/${max}`, x + CARD_W - 6, y + 24, 'right');
   }
 
   /** Cached itemPreview: it clones the creature, so it only runs again when HP / status / level / EN changed. */

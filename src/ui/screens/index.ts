@@ -15,6 +15,7 @@ import { openSummary as runSummary } from './summary';
 import { runTrainerCard } from './trainer-card';
 
 export type { PartyMode };
+export { drawTypePill } from './common';
 
 /** START menu: Lexikon, Team, Beutel, <Spielername>, Speichern, Optionen, Zurück. */
 export function openStartMenu(g: GameContext): Promise<void> {

@@ -18,7 +18,7 @@ export const PART1: CreatureDefs = {
   // #001 Sprössli – grass badger cub, sitting, waving
   // -------------------------------------------------------------------------
   sproessli: {
-    pal: { fur: '#8a9a6a', dark: '#3e5a34', cream: '#f0ecd8', grass: '#68c048', nose: '#4a3a34' },
+    pal: { fur: '#8da563', dark: '#345856', cream: '#fff6d8', grass: '#65ce4a', nose: '#4a3a34' },
     parts: [
       // grass tuft tail + blade tips curling loose behind the ears
       { c: 'grass', s: [curve([3, 1], [31, 40], [36, 37], [39, 32]), curve([3, 1], [32, 42], [37, 41], [41, 38])] },
@@ -31,6 +31,9 @@ export const PART1: CreatureDefs = {
       { c: 'fur', s: ell(29.5, 40.5, 4.5, 4.5) },
       { c: 'dark', s: [ell(18, 44.3, 3.8, 1.8), ell(27, 44.5, 3.5, 1.6)] },
       { c: 'dark', s: rect(22.5, 37, 4, 7.5, 2), face: true },
+      // A pair of curled fern fronds growing from the coat.
+      { c: 'grass', s: [curve([3, 1], [24, 34], [27, 35], [31, 32]), curve([3, 1], [25, 33], [22, 35], [19, 33])], mark: true, backOnly: true },
+      pixels([21, 36], { y: '#ffe965', w: '#ffffde' }, ['.w..', 'wyw.', '.w..'], { backOnly: true, detail: true }),
       // waving forepaw, raised beside the face
       { c: 'dark', s: [curve(3.5, [17, 36], [11, 33.5], [9, 29]), circ(8.5, 27.5, 2.6)] },
       // ears + badger head: cream face, grass blades through the eyes framing a cream stripe
@@ -150,7 +153,7 @@ export const PART1: CreatureDefs = {
   // #004 Zündli – fire ibex kid, mid-hop
   // -------------------------------------------------------------------------
   zuendli: {
-    pal: { fur: '#c88848', cream: '#f4e0c0', tip: '#f05a28', core: '#ffd040', hoof: '#5a5560', smoke: '#d8d0c8', horn: '#8a6a50' },
+    pal: { fur: '#db7842', cream: '#ffe9be', tip: '#fc5524', core: '#ffd040', hoof: '#5a5560', smoke: '#d8d0c8', horn: '#8a6a50' },
     parts: [
       { c: 'smoke', s: curve(1.5, [19, 8], [17, 5], [20, 3], [18, 0.5]), flat: true, outline: false, detail: true },
       // far legs (dim)
@@ -176,6 +179,11 @@ export const PART1: CreatureDefs = {
       { c: 'cream', s: ell(9.5, 18, 3.5, 1, -18), mark: true, face: true },
       { c: 'fur', s: ell(19, 19.5, 8, 7.5) },
       { c: 'cream', s: ell(17.5, 25, 4.5, 2.6), mark: true, flat: true, face: true },
+      // The ash-blond blaze and the little mantle at the nape.
+      { c: 'cream', s: curve([4, 2], [17, 13], [17, 17], [17.5, 21]), mark: true, face: true },
+      { c: 'tip', s: [poly([15, 24], [20, 25], [26, 21], [27, 26], [22, 29], [19, 29]), poly([25, 23], [29, 20], [27, 26])], backOnly: true },
+      { c: 'core', s: curve([1, 2, 0.8], [18, 25], [22, 26], [26, 23]), mark: true, backOnly: true },
+      { c: 'cream', s: [ell(22, 19, 1, 2, 30), ell(19, 18, 1, 2, 30), ell(16, 18, 1, 2, 25)], mark: true, detail: true, backOnly: true },
       // match-head horn buds
       { c: 'horn', s: ell(15.5, 12.5, 1.8, 2.5, -15) },
       { c: 'horn', s: ell(22.5, 12.5, 1.8, 2.5, 15) },
@@ -274,7 +282,7 @@ export const PART1: CreatureDefs = {
   // #007 Biberli – beaver kit, tail up, twig in mouth
   // -------------------------------------------------------------------------
   biberli: {
-    pal: { fur: '#9a6a40', belly: '#d8b890', teeth: '#f08830', tail: '#4a6a8a', drop: '#58a8e8', twig: '#7a5a30', leaf: '#68c048' },
+    pal: { fur: '#ac6e46', belly: '#f7d897', teeth: '#f08830', tail: '#415989', drop: '#3dccff', twig: '#7a5a30', leaf: '#68c048' },
     parts: [
       // paddle tail raised high, crosshatched
       { c: 'tail', s: ell(38, 23, 4.8, 8.5, 25) },
@@ -285,6 +293,9 @@ export const PART1: CreatureDefs = {
       { c: 'belly', s: ell(23, 41, 9, 3), mark: true, face: true },
       { c: 'fur', s: ell(31, 43.5, 3.5, 2) },
       { c: 'fur', s: ell(20, 43.5, 3.5, 2) },
+      // Reflections and scalloped ripples in wet fur.
+      { c: 'drop', s: [curve(1.4, [24, 32], [27, 33.5], [30, 32], [33, 33.5], [37, 31]), curve(1.2, [27, 36], [30, 35], [33, 36])], mark: true },
+      pixels([26, 29], { a: '#fff2bc' }, ['aa..a', '...a.'], { detail: true }),
       // head with a water-droplet tuft
       { c: 'fur', s: circ(22, 25.5, 2.2) },
       { c: 'drop', s: [circ(16, 22.5, 2.6), curve([3, 1], [16, 21], [16.5, 18], [19, 16.5])] },

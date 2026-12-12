@@ -8,6 +8,7 @@ import { BADGES } from '../../data/badges';
 import { ENCOUNTERS } from '../../data/encounters';
 import { SHOPS } from '../../data/shops';
 import { LEFTOVER_STARTER } from '../../data/trainers';
+import { drawLookout } from '../../scenes/panorama';
 import { HEAL_CENTER_ARRIVAL, HOUSE_ARRIVAL, makeHealCenter, makeHouse, makeShop, SHOP_ARRIVAL } from '../templates';
 import { SEEWIL_DOORS, SEEWIL_HALL_ARRIVAL } from './doors';
 
@@ -50,11 +51,11 @@ async function chapterEnding(ctx: ScriptContext, staged: boolean): Promise<void>
   await ctx.say('Die Gipfel rund um den See leuchten rotgolden in der Abendsonne.');
   await ctx.say('{RIVAL}: Alpenglühen! Oma sagt, das ist der Atem vom Wächter der Alpenglut.');
   await ctx.say('{RIVAL}: Ziemlich kitschig, was? … Aber schön.\fDas lassen wir uns nicht wegfrieren.');
+  await glow.fadeOut();
   ctx.npcFacePlayer('rival');
   ctx.facePlayer(staged ? 'left' : ctx.player.facing);
   await ctx.say('{RIVAL}: Abgemacht? Wir zwei passen auf die Alpenglut auf.\fUnd wer zuerst oben am Gipfel ist, hat gewonnen!');
   await ctx.emote('player', 'heart');
-  await glow.fadeOut();
   ctx.playMusic('rival');
   await ctx.say('{RIVAL}: Mit dem Abzeichen lässt dich die Wache am Nordweg durch.\fPfad 3 führt am See entlang zur Glimmerhöhle.');
   await ctx.say('{RIVAL}: Hinter der Höhle liegt Funkenstadt mit der dritten Halle.\fDiesmal bin ich zuerst dort. Bis dann, Schnecke!');
@@ -66,10 +67,7 @@ async function chapterEnding(ctx: ScriptContext, staged: boolean): Promise<void>
 /** Length of the glow's fade-out in frames. */
 const GLOW_FADE_OUT = 40;
 
-/**
- * The evening glow for the Alpenglühen beat: a warm wash over the map (stronger towards the sky), fading in over
- * about a second. An overlay scene above the overworld and below the dialog box; fadeOut() removes it again.
- */
+/** Dissolve through sunlight to the lakeside view, then return to the two actors on the map. */
 class AlpenglowScene implements Scene {
   readonly name = 'alpenglow';
   readonly overlay = true;
@@ -97,10 +95,8 @@ class AlpenglowScene implements Scene {
     const fadeIn = Math.min(1, (g.frame - this.start) / 60);
     const fadeOut = this.fadeStart < 0 ? 1 : Math.max(0, 1 - (g.frame - this.fadeStart) / GLOW_FADE_OUT);
     const t = fadeIn * fadeOut;
-    for (let y = 0; y < gfx.height; y += 4) {
-      const alpha = Math.round(t * (0.36 - (0.2 * y) / gfx.height) * 255);
-      gfx.fillRect(0, y, gfx.width, 4, `#f06030${alpha.toString(16).padStart(2, '0')}`);
-    }
+    if (t >= 0.5) drawLookout(gfx, g.frame);
+    gfx.overlay('#ffe2a5', 1 - Math.abs(2 * t - 1));
   }
 }
 

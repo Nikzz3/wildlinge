@@ -19,8 +19,8 @@ export const PLATFORM: Record<Side, { cx: number; cy: number; rx: number; ry: nu
 export const SPRITE_SIZE: Record<Side, number> = { enemy: 48, player: 64 };
 
 export const HUD: Record<Side, { x: number; y: number; w: number; h: number }> = {
-  enemy: { x: 4, y: 6, w: 120, h: 34 },
-  player: { x: 118, y: 65, w: 118, h: 46 },
+  enemy: { x: 5, y: 5, w: 108, h: 30 },
+  player: { x: 127, y: 68, w: 108, h: 41 },
 };
 
 /** Visual center of a side's creature (effects aim here). */

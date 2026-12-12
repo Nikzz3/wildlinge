@@ -1,30 +1,36 @@
 /** Shared look & building blocks for all menu screens (backdrops, headers, pills, bars, lists, base scene). */
-import { creatureSprite } from '../../art';
-import { type Bitmap, createBitmap, parseColor, setPixel, toHex } from '../../core/bitmap';
+import { creatureSprite, itemIcon } from '../../art';
+import { bitmapFromRows, parseColor, toHex } from '../../core/bitmap';
 import type { GameContext, Gfx, Scene } from '../../core/contracts';
 import {
   type Creature, type MoveCategory, STATUS_SHORT, type StatusId, TYPE_COLORS, TYPE_NAMES, type TypeId,
 } from '../../core/types';
+import { COLORS } from '../../engine/gfx';
 import { Menu } from '../../engine/ui';
+import { morningValley } from '../../scenes/alvenland';
+import { alpineView } from './alpine';
+
+export { drawRowHighlight } from '../../engine/ui';
 
 export const W = 240;
 
 export const PAL = {
-  ink: '#383838',
-  inkShadow: '#d0d0c8',
-  muted: '#8c9490',
-  label: '#2f7078',
-  labelShadow: '#d8e8e0',
-  light: '#f8f8f8',
-  lightShadow: '#203038',
-  frame: '#285860',
-  inner: '#88c0b8',
-  fill: '#f8f8f0',
-  highlight: '#d4ede4',
-  accent: '#e86838',
-  good: '#389840',
-  bad: '#b84838',
-  exp: '#48a0e8',
+  ink: COLORS.text,
+  inkShadow: COLORS.textShadow,
+  muted: '#636b70',
+  label: '#175d62',
+  labelShadow: '#4068651d',
+  light: COLORS.textLight,
+  lightShadow: COLORS.textLightShadow,
+  frame: COLORS.windowFrame,
+  inner: COLORS.windowInner,
+  fill: COLORS.windowFill,
+  highlight: '#ffda89',
+  accent: '#b94723',
+  gold: COLORS.gold,
+  good: '#157540',
+  bad: '#af332f',
+  exp: '#47aef5',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -44,68 +50,62 @@ export function shade(color: string, f: number): string {
 
 export type Theme = 'teal' | 'blue' | 'amber' | 'red' | 'green' | 'slate' | 'violet';
 
-const THEMES: Record<Theme, readonly [string, string]> = {
-  teal: ['#58a8a0', '#64b4ac'],
-  blue: ['#6088c8', '#6c94d4'],
-  amber: ['#d09848', '#dca454'],
-  red: ['#c05850', '#cc645c'],
-  green: ['#68a860', '#74b46c'],
-  slate: ['#587888', '#648494'],
-  violet: ['#8070b0', '#8c7cbc'],
+const THEMES: Record<Theme, string> = {
+  teal: '#084256', blue: '#183e73', amber: '#8d491d', red: '#8e3c35',
+  green: '#18483b', slate: '#103755', violet: '#492a66',
 };
 
-const patternCache = new Map<Theme, Bitmap>();
-
-/** 16×16 tile: diagonal stripes with a small diamond accent. */
-function pattern(theme: Theme): Bitmap {
-  let tile = patternCache.get(theme);
-  if (tile) return tile;
-  const [base, alt] = THEMES[theme];
-  const dot = parseColor(shade(alt, 1.12));
-  tile = createBitmap(16, 16);
-  for (let y = 0; y < 16; y++)
-    for (let x = 0; x < 16; x++) {
-      const stripe = (x + y) % 16 < 8;
-      const diamond = Math.abs(x - 11) + Math.abs(y - 4) <= 1;
-      setPixel(tile, x, y, diamond ? dot : parseColor(stripe ? alt : base));
-    }
-  patternCache.set(theme, tile);
-  return tile;
-}
-
-/** Full-screen slowly scrolling pattern. */
 export function drawBackdrop(gfx: Gfx, g: GameContext, theme: Theme): void {
-  const tile = pattern(theme);
-  const off = Math.floor(g.frame / 6) % 16;
-  for (let y = -16; y < 160; y += 16) for (let x = -16; x < W; x += 16) gfx.drawBitmap(tile, x + off, y + off);
+  gfx.drawBitmap(morningValley(), 0, 0);
+  for (let i = 0; i < 16; i++) {
+    const t = Math.sin(g.frame / 18 + 4.5 * i);
+    if (t > 0.5) gfx.fillRect(101 + (i * 29) % 38, 115 + (i * 11) % 33, t > 0.95 ? 3 : 1, 1, PAL.light);
+  }
+  gfx.overlay(THEMES[theme], theme === 'teal' ? 0.23 : 0.43);
 }
 
 export const HEADER_H = 18;
 
-/** Empty dark teal title bar at the top. */
+export const peaks = bitmapFromRows([
+  '.........#....',
+  '........#w#...',
+  '...#...#www#..',
+  '..#w#.#wtwt#..',
+  '..#wt#tttctt#.',
+  '.#ttcttcccct#.',
+  '.#tcctccccttc#',
+  '#tccctccccccc#',
+  '##############',
+], { '#': PAL.ink, t: PAL.inner, c: '#307782', w: PAL.light });
+
 export function drawHeaderBar(gfx: Gfx): void {
-  gfx.fillRect(0, 0, W, HEADER_H, PAL.frame);
-  gfx.fillRect(0, HEADER_H - 2, W, 1, PAL.inner);
-  gfx.fillRect(0, HEADER_H - 1, W, 1, '#183840');
+  gfx.fillRect(0, 0, W, HEADER_H, PAL.ink);
+  gfx.fillRect(0, 0, W, 15, '#15404d');
+  gfx.fillRect(0, 0, W, 7, PAL.frame);
+  gfx.fillRect(0, 0, W, 1, '#36717a');
+  gfx.fillRect(0, HEADER_H - 2, W, 1, '#89b5ac');
 }
 
-/** Title bar with a title on the left and optional info on the right. */
+/** A small summit crest is omitted when a long title needs the space. */
 export function drawHeader(gfx: Gfx, title: string, right?: string): void {
   drawHeaderBar(gfx);
-  lightText(gfx, title, 6, 0);
-  if (right) lightText(gfx, right, W - 6, 0, 'right');
+  const room = gfx.measureText(title) + gfx.measureText(right ?? '') <= W - 36;
+  if (room) gfx.drawBitmap(peaks, 5, 3);
+  lightText(gfx, title, room ? 23 : 6, 0);
+  if (right) gfx.drawText(right, W - 6, 0, { color: '#ffe6ad', shadow: PAL.lightShadow, align: 'right' });
 }
 
-/** Tabs inside the header bar starting at x (active tab drawn as a light pill). */
+/** Tabs open onto the page below the header. */
 export function drawTabs(gfx: Gfx, labels: readonly string[], active: number, x: number): void {
   let cx = x;
   labels.forEach((label, i) => {
     const w = gfx.measureText(label) + 10;
     if (i === active) {
-      gfx.fillRect(cx + 1, 2, w - 2, 13, PAL.fill);
-      gfx.fillRect(cx, 3, w, 11, PAL.fill);
-      gfx.drawText(label, cx + 5, 0, { color: PAL.frame, shadow: null });
-    } else gfx.drawText(label, cx + 5, 0, { color: PAL.inner, shadow: PAL.lightShadow });
+      gfx.fillRect(cx, 4, w, 13, PAL.gold);
+      gfx.fillRect(cx + 1, 3, w - 2, 12, PAL.highlight);
+      gfx.fillRect(cx + 2, 2, w - 4, 1, '#fff0b0');
+      gfx.drawText(label, cx + 5, 0, { color: PAL.ink, shadow: null });
+    } else gfx.drawText(label, cx + 5, 0, { color: '#bee6de', shadow: PAL.lightShadow });
     cx += w + 2;
   });
 }
@@ -152,12 +152,12 @@ export const PILL_H = 12;
 
 /** Rounded colored label, 12px high. Text is centered. */
 export function drawPill(gfx: Gfx, x: number, y: number, w: number, label: string, color: string): void {
-  const edge = shade(color, 0.62);
+  const edge = shade(color, 0.48);
   gfx.fillRect(x + 1, y, w - 2, PILL_H, edge);
   gfx.fillRect(x, y + 1, w, PILL_H - 2, edge);
-  gfx.fillRect(x + 1, y + 1, w - 2, PILL_H - 2, color);
-  gfx.fillRect(x + 2, y + 1, w - 4, 1, shade(color, 1.35));
-  gfx.drawText(label, x + Math.floor(w / 2), y - 2, { color: PAL.light, shadow: edge, align: 'center' });
+  gfx.fillRect(x + 1, y + 1, w - 2, PILL_H - 2, shade(color, 0.72));
+  gfx.fillRect(x + 2, y + 1, w - 4, 1, shade(color, 1.3));
+  gfx.drawText(label, x + Math.floor(w / 2), y - 2, { color: '#ffffff', shadow: edge, align: 'center' });
 }
 
 export const TYPE_PILL_W = 42;
@@ -182,15 +182,14 @@ export function drawStatusPill(gfx: Gfx, x: number, y: number, c: Creature): voi
 /** HP bar with 1px dark frame (outer size w+2 × 6). */
 export function drawHpBar(gfx: Gfx, x: number, y: number, w: number, hp: number, max: number): void {
   const frac = max > 0 ? hp / max : 0;
-  gfx.fillRect(x - 1, y - 1, w + 2, 6, '#283838');
-  gfx.drawBar(x, y, w, 4, frac, gfx.hpColor(frac), '#506058');
-  if (frac > 0) gfx.fillRect(x, y, Math.max(1, Math.round(w * Math.min(1, frac))), 1, '#ffffff60');
+  gfx.fillRect(x - 1, y - 1, w + 2, 6, PAL.ink);
+  gfx.drawBar(x, y, w, 4, frac, gfx.hpColor(frac));
 }
 
 /** Generic framed progress bar (EXP, volumes…). */
 export function drawMeter(gfx: Gfx, x: number, y: number, w: number, frac: number, color: string): void {
-  gfx.fillRect(x - 1, y - 1, w + 2, 5, '#283838');
-  gfx.drawBar(x, y, w, 3, frac, color, '#506058');
+  gfx.fillRect(x - 1, y - 1, w + 2, 5, PAL.ink);
+  gfx.drawBar(x, y, w, 3, frac, color);
 }
 
 /** 24×24 party icon with a little idle bob. `active` bobs faster. */
@@ -207,11 +206,34 @@ export function drawCreatureIcon(
   gfx.drawBitmap(creatureSprite(species, 'icon'), x, y - bob, { alpha: opts.alpha ?? 1 });
 }
 
-/** Colored "stage" behind a sprite: light tint with thin horizontal stripes. */
+/** A tiny lakeside scene tinted by the Wildling's type. */
 export function drawStage(gfx: Gfx, x: number, y: number, w: number, h: number, color: string): void {
-  gfx.fillRect(x, y, w, h, shade(color, 1.55));
-  for (let sy = y + 2; sy < y + h; sy += 4) gfx.fillRect(x, sy, w, 1, shade(color, 1.42));
-  gfx.fillRect(x, y + h - 1, w, 1, shade(color, 1.1));
+  gfx.drawBitmap(alpineView(w, h, color), x, y);
+  const cx = x + Math.floor(w / 2);
+  const bottom = y + h;
+  gfx.fillRect(cx - 15, bottom - 8, 30, 3, '#21394854');
+  gfx.fillRect(cx - 12, bottom - 8, 24, 2, '#19364a43');
+  gfx.fillRect(x, bottom - 1, w, 1, PAL.frame);
+}
+
+/** Sunlit pine windowsill for the enlarged item art in the bag and shop. */
+export function drawItemStage(gfx: Gfx, x: number, y: number, w: number, scale: 2 | 3, itemId?: string): void {
+  const size = 16 * scale;
+  const shelf = y + size - 6;
+  const cx = x + w / 2;
+  gfx.drawBitmap(morningValley(), x, y, { src: { x: 33, y: 112 - size, w, h: size } });
+  gfx.fillRect(x, y, w, shelf - y, '#fff1bf48');
+  for (const dx of [x + 6, x + w - 9]) {
+    gfx.fillRect(dx, y, 3, shelf - y, '#81484a');
+    gfx.fillRect(dx + 1, y, 1, shelf - y, '#e9a76e');
+  }
+  gfx.fillRect(x, shelf, w, 9, '#874a42');
+  gfx.fillRect(x, shelf + 1, w, 5, '#eab47c');
+  gfx.fillRect(x, shelf + 6, w, 1, '#ffe0a0');
+  gfx.fillRect(x, shelf + 7, w, 1, '#bc714b');
+  if (!itemId) return;
+  gfx.fillRect(cx - size / 2 + 2, shelf + 2, size - 2, 3, '#66384470');
+  gfx.drawBitmap(itemIcon(itemId), cx - size / 2, y, { scale });
 }
 
 const CATEGORY_NAMES: Record<MoveCategory, string> = { physical: 'Physisch', special: 'Magisch', status: 'Status' };
@@ -219,12 +241,6 @@ const CATEGORY_COLORS: Record<MoveCategory, string> = { physical: '#d06038', spe
 
 export function drawCategoryPill(gfx: Gfx, x: number, y: number, cat: MoveCategory): void {
   drawPill(gfx, x, y, 48, CATEGORY_NAMES[cat], CATEGORY_COLORS[cat]);
-}
-
-/** Light highlight bar behind the selected list row. */
-export function drawRowHighlight(gfx: Gfx, x: number, y: number, w: number, h = 14): void {
-  gfx.fillRect(x, y, w, h, PAL.highlight);
-  gfx.fillRect(x, y + h - 1, w, 1, shade(PAL.highlight, 0.9));
 }
 
 // ---------------------------------------------------------------------------
@@ -300,10 +316,11 @@ export const SCROLLBAR_W = 3;
  */
 export function drawScrollbar(gfx: Gfx, x: number, y: number, h: number, cursor: ListCursor): void {
   if (cursor.count <= cursor.rows) return;
-  gfx.fillRect(x, y, SCROLLBAR_W, h, shade(PAL.inner, 1.3));
+  gfx.fillRect(x + 1, y, 1, h, '#d2bfa3');
   const thumb = Math.max(6, Math.round((h * cursor.rows) / cursor.count));
   const ty = y + Math.round(((h - thumb) * cursor.top) / (cursor.count - cursor.rows));
   gfx.fillRect(x, ty, SCROLLBAR_W, thumb, PAL.frame);
+  gfx.fillRect(x + 1, ty + 1, 1, thumb - 2, PAL.inner);
 }
 
 export interface ChooseOpts {

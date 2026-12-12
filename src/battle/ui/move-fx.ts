@@ -7,7 +7,7 @@ import type { Side } from '../../core/contracts';
 import type { MoveDef, TypeId } from '../../core/types';
 import { getMove } from '../../data';
 import type { BattleScene } from '../scene';
-import { beam, bolt, type Point, Particle, type ParticleOpts, pulse, rays, type Shape } from './effects';
+import { beam, bloom, bolt, type Point, Particle, type ParticleOpts, pulse, rays, type Shape } from './effects';
 import { centerOf } from './layout';
 
 interface TypeFx {
@@ -70,14 +70,20 @@ export async function playMoveFx(s: BattleScene, side: Side, moveId: string): Pr
 
 async function lunge(s: BattleScene, side: Side): Promise<void> {
   const m = s.mons[side];
-  const [dx, dy] = side === 'player' ? [16, -6] : [-16, 6];
+  const dir = side === 'player' ? 1 : -1;
+  const center = centerOf(side);
+  // Crouch and spring forward. Dust peels off in the opposite direction.
+  for (let i = 0; i < 6; i++) spawn(s, {
+    x: center.x + dir * (i - 8), y: center.y + 20 + i % 3, vx: -dir * (0.5 + i * 0.45), vy: -i / 4,
+    life: 12, delay: 3, size: 2, grow: -0.12, colors: ['#fff4bf', '#eed3a1'], shape: 'dot',
+  });
   await s.tween(s.dur(6), (t) => {
-    m.dx = dx * t;
-    m.dy = dy * t;
+    m.dx = dir * (36 * t * t - 16 * t);
+    m.dy = -dir * t * 7 - Math.sin(t * Math.PI) * 3;
   });
   await s.tween(s.dur(8), (t) => {
-    m.dx = dx * (1 - t);
-    m.dy = dy * (1 - t);
+    m.dx = dir * 20 * (1 - t) ** 2;
+    m.dy = -dir * 7 * (1 - t) ** 2;
   });
 }
 
@@ -85,6 +91,7 @@ async function projectile(s: BattleScene, from: Side, to: Side, type: TypeId): P
   const a = centerOf(from);
   const b = centerOf(to);
   const fx = TYPE_FX[type];
+  s.add(bloom(a, fx.colors[1], 14));
   if (type === 'spark') {
     s.add(bolt(s.fxRng, a, b, 18, [fx.colors[0], fx.colors[1]]));
     await s.wait(s.dur(18));
@@ -126,6 +133,7 @@ async function impact(s: BattleScene, side: Side, type: TypeId, big: boolean): P
   const fx = TYPE_FX[type];
   const n = big ? 14 : 9;
   const [light, mid, dark] = fx.colors;
+  s.add(bloom(c, mid, big ? 20 : 13));
   switch (type) {
     case 'normal':
       s.add(pulse(c, 4, 22, 12, light));
@@ -249,6 +257,7 @@ function burst(s: BattleScene, at: Point, n: number, shape: Shape, colors: reado
 async function aura(s: BattleScene, side: Side, type: TypeId): Promise<void> {
   const c = centerOf(side);
   const [light, mid, dark] = TYPE_FX[type].colors;
+  s.add(bloom(c, light, 24));
   for (let i = 0; i < 12; i++)
     spawn(s, {
       x: c.x + rand(s, -22, 22), y: c.y + rand(s, -6, 22), vy: -rand(s, 0.6, 1.2), life: 22,

@@ -52,7 +52,6 @@ export class MapModel {
   private readonly ids: TileId[];
   /** Per-cell opaque frames (art-aware edges + ground underlay), filled on first use. */
   private readonly cells: (readonly Bitmap[] | undefined)[];
-  private borderFrames: readonly Bitmap[] | null = null;
   private readonly footprint: (BuildingDef | null)[];
   private readonly exitByTile = new Map<number, Exit>();
 
@@ -107,11 +106,10 @@ export class MapModel {
   frames(x: number, y: number): readonly Bitmap[] {
     if (!this.inBounds(x, y)) {
       const b = this.border;
-      this.borderFrames ??= cellFrames(b, { n: b, e: b, s: b, w: b }, this.base);
-      return this.borderFrames;
+      return cellFrames(b, { n: b, e: b, s: b, w: b }, this.base, x, y);
     }
     const i = y * this.w + x;
-    return (this.cells[i] ??= cellFrames(this.ids[i]!, this.neighbours(x, y), this.base));
+    return (this.cells[i] ??= cellFrames(this.ids[i]!, this.neighbours(x, y), this.base, x, y));
   }
 
   buildingAt(x: number, y: number): BuildingDef | null {

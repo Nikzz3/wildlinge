@@ -1,11 +1,11 @@
 /** New-game intro: Professorin Arven welcomes the player, names for player and rival, off into Alvenland. */
 import { charFrame, creatureSprite, icon, introFigure } from '../art';
-import type { Bitmap } from '../core/bitmap';
+import { type Bitmap, crop, parseColor, setPixel } from '../core/bitmap';
 import type { GameContext, Gfx, Scene } from '../core/contracts';
 import { getSpecies } from '../data';
 import { openNameEntry } from '../ui/screens';
-import { clamp01, drawBottom, ease, fillEllipse, gradientBitmap, lazy, lerp, sparkle, tween, withAlpha } from './fx';
-import { farRangeBitmap } from './panorama';
+import { clamp01, drawBottom, ease, fillEllipse, hash01, lazy, lerp, sparkle, tween, withAlpha } from './fx';
+import { morningValley } from './alvenland';
 
 /** The Wildling Arven shows off (an early, friendly species). */
 const DEMO_SPECIES = 'munggli';
@@ -31,7 +31,27 @@ function actor(bmp: Bitmap, x: number, bottom: number, scale: number, shadow = f
   return { bmp, x, bottom, scale, alpha: 1, tint: null, visible: false, shadow };
 }
 
-const backdrop = lazy(() => gradientBitmap(240, STAGE_FLOOR, ['#fbf4e4', '#f6e8dc', '#e8e4dc', '#d4e6de', '#bcdcd4']));
+const backdrop = lazy(() => {
+  const b = crop(morningValley(), 0, 0, 240, 160);
+  // A grassy shelf above Seewil. Keep the walkable strip clear under the actors' feet.
+  for (let x = 0; x < 240; x++) {
+    const top = 132 - Math.floor(10 * ((x - 120) / 120) ** 2 + Math.sin(x / 16) * 2 + hash01(x) * 3);
+    for (let y = top; y < b.h; y++) {
+      const t = y - top;
+      const light = hash01(y * 240 + x);
+      const base = t < 2 ? '#e5ef92' : t < 6 ? '#b8d763' : y < 148 ? '#96c45c' : '#67a757';
+      setPixel(b, x, y, parseColor(light < 0.14 ? '#aed565' : base));
+    }
+    if (hash01(x + 380) < (Math.abs(x - 120) > 80 ? 0.56 : 0.09)) {
+      const y = top - 1 - Math.floor(hash01(x * 123) * 4);
+      for (let j = y; j < top + 3; j++) setPixel(b, x, j, parseColor('#47815a'));
+      const petal = parseColor(['#fffdf4', '#f8806e', '#ffe478', '#b2b0f8'][x % 4]!);
+      for (const dx of [-1, 0, 1]) setPixel(b, x + dx, y + Math.abs(dx), petal);
+      setPixel(b, x, y + 1, parseColor('#f5a533'));
+    }
+  }
+  return b;
+});
 
 class IntroStage implements Scene {
   readonly name = 'intro';
@@ -48,9 +68,8 @@ class IntroStage implements Scene {
   update(): void {}
 
   render(gfx: Gfx, g: GameContext): void {
-    gfx.drawBitmap(backdrop(), 0, 0);
-    gfx.drawBitmap(farRangeBitmap(), 0, -14, { tint: '#ffffff', alpha: 0.45 });
-    this.drawBokeh(gfx, g.frame);
+    gfx.drawBitmap(backdrop(), 0, -44);
+    this.drawPollen(gfx, g.frame);
     for (const a of [this.prof, this.rival, this.player, this.walker, this.mon]) this.drawActor(gfx, a);
     if (this.crystal.visible) drawBottom(gfx, icon('crystal_throw'), this.crystal.x, this.crystal.y + 6);
     if (this.burst >= 0 && this.burst < 1) {
@@ -65,19 +84,20 @@ class IntroStage implements Scene {
     gfx.drawWindow(0, STAGE_FLOOR, 240, 160 - STAGE_FLOOR);
   }
 
-  private drawBokeh(gfx: Gfx, frame: number): void {
-    for (let i = 0; i < 7; i++) {
+  private drawPollen(gfx: Gfx, frame: number): void {
+    for (let i = 0; i < 16; i++) {
       const x = (i * 41 + Math.sin(frame / 90 + i) * 12 + 240) % 240;
       const y = 100 - ((frame * (0.08 + i * 0.015) + i * 37) % 120);
-      fillEllipse(gfx, x, y, 5 + (i % 3) * 3, 5 + (i % 3) * 3, withAlpha('#ffffff', 0.22));
+      gfx.fillRect(x, y, i % 4 === 0 ? 2 : 1, 1, '#fffeda');
     }
   }
 
   private drawActor(gfx: Gfx, a: Actor): void {
     if (!a.visible || a.alpha <= 0) return;
     if (a.shadow) {
-      const shadow = withAlpha('#5c8078', 0.3 * a.alpha);
-      fillEllipse(gfx, a.x, a.bottom - 1, (a.bmp.w * a.scale) / 3, Math.max(1, a.scale), shadow);
+      const w = a.bmp.w * a.scale;
+      fillEllipse(gfx, a.x + 4, a.bottom - 1, w * 0.46, Math.max(1, a.scale * 3), withAlpha('#164d4b', 0.32 * a.alpha));
+      fillEllipse(gfx, a.x, a.bottom - 1, w * 0.28, Math.max(1, a.scale), withAlpha('#10253d', 0.46 * a.alpha));
     }
     drawBottom(gfx, a.bmp, a.x, a.bottom, { scale: a.scale, alpha: a.alpha });
     if (a.tint) drawBottom(gfx, a.bmp, a.x, a.bottom, { scale: a.scale, tint: a.tint, alpha: a.alpha });

@@ -4,7 +4,7 @@ import type { GameContext, Gfx } from '../../core/contracts';
 import type { ItemDef, ItemPocket } from '../../core/types';
 import { addMoney, itemCount, removeItem } from '../../state';
 import {
-  choose, drawBackdrop, drawHeaderBar, drawRowHighlight, drawScrollbar, drawTabs, HEADER_H, labelText, ListCursor, lightText,
+  choose, drawBackdrop, drawHeaderBar, drawItemStage, drawRowHighlight, drawScrollbar, drawTabs, HEADER_H, labelText, ListCursor, lightText,
   mutedText, PAL, Screen, text, W,
 } from './common';
 import { useItemInField } from './item-use';
@@ -157,8 +157,7 @@ class BagScreen extends Screen {
     const { x, y, w, h } = SIDE;
     gfx.drawWindow(x, y, w, h);
     if (this.mode === 'sell') return this.renderSellSide(gfx, g, selected);
-    drawPedestal(gfx, x + w / 2, y + 50, w - 24);
-    if (selected) gfx.drawBitmap(itemIcon(selected.id), x + 16, y + 4, { scale: 3 });
+    drawItemStage(gfx, x + 3, y + 3, w - 6, 3, selected?.id);
     if (this.mode === 'battle') return;
     labelText(gfx, 'Geld', x + 7, y + 56);
     text(gfx, `${g.state.money} Fr.`, x + w - 7, y + 70, 'right');
@@ -167,8 +166,7 @@ class BagScreen extends Screen {
   /** Sell mode: smaller icon, then the unit price and the current money. */
   private renderSellSide(gfx: Gfx, g: GameContext, selected: ItemDef | undefined): void {
     const { x, y, w } = SIDE;
-    drawPedestal(gfx, x + w / 2, y + 32, w - 36);
-    if (selected) gfx.drawBitmap(itemIcon(selected.id), x + w / 2 - 16, y + 3, { scale: 2 });
+    drawItemStage(gfx, x + 3, y + 3, w - 6, 2, selected?.id);
     labelText(gfx, 'Preis', x + 7, y + 36);
     if (selected && canSell(selected)) text(gfx, `${sellPrice(selected)} Fr.`, x + w - 7, y + 48, 'right');
     else mutedText(gfx, '---', x + w - 7, y + 48, 'right');
@@ -198,12 +196,6 @@ class BagScreen extends Screen {
     });
     drawScrollbar(gfx, x + w - 7, y + 5, h - 10, this.cursor);
   }
-}
-
-/** Two-step sandstone pedestal under the item icon, centered at cx. */
-function drawPedestal(gfx: Gfx, cx: number, y: number, w: number): void {
-  gfx.fillRect(cx - w / 2 + 2, y, w - 4, 4, '#e8dcc0');
-  gfx.fillRect(cx - w / 2, y + 2, w, 3, '#c8b890');
 }
 
 /** Opens the bag. Battle mode returns the chosen item (+ party target) without consuming it. */
