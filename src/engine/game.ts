@@ -305,8 +305,9 @@ export class Game implements GameContext {
 
   private fitCanvas(): void {
     const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / SCREEN_W, window.innerHeight / SCREEN_H)));
-    this.canvas.style.width = `${SCREEN_W * scale}px`;
-    this.canvas.style.height = `${SCREEN_H * scale}px`;
+    this.canvas.style.setProperty('--scale', String(scale));
+    const keys = document.querySelector<HTMLElement>('.keys');
+    if (keys) keys.hidden = window.innerHeight - SCREEN_H * scale < 94 || window.innerWidth < 520;
   }
 }
 

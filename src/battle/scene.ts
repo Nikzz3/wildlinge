@@ -4,14 +4,14 @@
  * ui/controller.ts drives the prompt loop.
  */
 import { creatureSprite, crystalThrowIcon, playerBackPortrait, trainerPortrait } from '../art';
-import type { Bitmap } from '../core/bitmap';
+import { type Bitmap, createBitmap, setPixel } from '../core/bitmap';
 import type { BattleSetup, GameContext, Gfx, Scene, Side } from '../core/contracts';
 import { createRng, type Rng } from '../core/rng';
 import type { Creature, MoveSlot } from '../core/types';
 import { displayName, expProgress, maxHp } from '../creature';
 import { TextBox } from '../engine/ui';
 import { fmt } from '../state';
-import { backdrop, platform, platformPos } from './ui/backdrop';
+import { backdrop, drawAtmosphere, platform, platformPos } from './ui/backdrop';
 import type { Effect } from './ui/effects';
 import { drawEnemyHud, drawLevelUp, drawPartyBalls, drawPlayerHud, type LevelUpView, type ShadowMon } from './ui/hud';
 import { ANCHOR, BOX_Y } from './ui/layout';
@@ -63,6 +63,36 @@ function withAlpha(color: string, alpha: number): string {
   const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
   return color.slice(0, 7) + a.toString(16).padStart(2, '0');
 }
+
+interface CastShadow {
+  bitmap: Bitmap;
+  /** Distance from the sprite's bottom to its first opaque row. */
+  height: number;
+}
+
+const shadows = new WeakMap<Bitmap, CastShadow>();
+
+/** Flatten the silhouette onto the ground in the direction of the afternoon sun. */
+function castShadow(sprite: Bitmap): CastShadow {
+  const cached = shadows.get(sprite);
+  if (cached) return cached;
+  const shadow = { bitmap: createBitmap(sprite.w + 20, 9), height: 0 };
+  for (let y = 0; y < sprite.h; y++) {
+    for (let x = 0; x < sprite.w; x++) {
+      if (!sprite.data[(y * sprite.w + x) * 4 + 3]) continue;
+      const height = sprite.h - y;
+      shadow.height = Math.max(shadow.height, height);
+      const u = x + Math.round(height * 0.28);
+      const v = Math.round(height * 0.1);
+      setPixel(shadow.bitmap, u, v, [10, 18, 55, 116 - height]);
+      setPixel(shadow.bitmap, u, v + 1, [10, 18, 55, 80 - height]);
+    }
+  }
+  shadows.set(sprite, shadow);
+  return shadow;
+}
+
+const AIRBORNE = new Set(['foehngeier', 'sturmdohle', 'laervli', 'firngeist', 'wyssli', 'edelwyss', 'lindglut']);
 
 function freshMon(): MonView {
   return { species: null, dx: 0, dy: 0, scale: 1, alpha: 1, tint: null, hidden: false, sink: 0 };
@@ -307,6 +337,7 @@ export class BattleScene implements Scene {
 
   render(gfx: Gfx, g: GameContext): void {
     gfx.drawBitmap(backdrop(this.setup.background), 0, 0);
+    if (this.anims) drawAtmosphere(gfx, this.setup.background, g.frame);
     const shaking = this.shakeLeft > 0;
     const sx = shaking ? (this.shakeLeft % 4 < 2 ? -this.shakeAmp : this.shakeAmp) : 0;
     const sy = shaking && this.shakeLeft % 3 === 0 ? 1 : 0;
@@ -335,19 +366,41 @@ export class BattleScene implements Scene {
     const pp = platformPos(side);
     gfx.drawBitmap(platform(this.setup.background, side), pp.x + dx, pp.y);
     const a = ANCHOR[side];
+    const shadowY = side === 'enemy' ? a.y - 3 : BOX_Y - 5;
     const t = this.trainers[side];
-    if (t?.visible) gfx.drawBitmap(t.bitmap, a.x - t.bitmap.w / 2 + dx + t.dx, a.y - t.bitmap.h);
+    if (t?.visible) {
+      const x = a.x - t.bitmap.w / 2 + dx + t.dx;
+      gfx.drawBitmap(castShadow(t.bitmap).bitmap, x, shadowY);
+      gfx.drawBitmap(t.bitmap, x, a.y - t.bitmap.h);
+    }
     const m = this.mons[side];
     if (!m.species || m.hidden || m.alpha <= 0 || m.scale <= 0) return;
+    const airborne = AIRBORNE.has(m.species);
     const sprite = creatureSprite(m.species, side === 'enemy' ? 'front' : 'back');
     const w = sprite.w * m.scale;
     const h = sprite.h * m.scale;
     const x = a.x - w / 2 + dx + m.dx;
     const y = a.y - h + m.dy + m.sink;
-    const ground = side === 'enemy' ? a.y + 2 : BOX_Y;
-    gfx.clipped(0, 0, 240, ground, () =>
-      gfx.drawBitmap(sprite, x, y, { scale: m.scale, alpha: m.alpha, tint: m.tint ?? undefined }),
-    );
+    const ground = side === 'enemy' ? a.y + 2 + Math.max(0, m.dy) : BOX_Y;
+    const shadow = castShadow(sprite);
+    // Fade to zero when the last visible row sinks past this side's clip line.
+    const depth = Math.max(1, shadow.height + ground - a.y);
+    const shadowAlpha = m.alpha * Math.max(0, 1 - Math.round(m.sink) / depth);
+    gfx.drawBitmap(shadow.bitmap, x, shadowY, { scale: m.scale, alpha: shadowAlpha });
+    gfx.clipped(0, 0, 240, ground, () => {
+      const idle = this.anims && m.scale === 1 && !m.tint && !m.sink && !m.dx && !m.dy;
+      const breath = Math.sin(this.g.frame / (side === 'enemy' ? 18 : 21));
+      if (idle && airborne) {
+        gfx.drawBitmap(sprite, x, y - 3 + 2 * breath);
+      } else if (idle && breath > 0) {
+        // The chest lifts one pixel on the inhale. Overlap the middle row to keep the feet planted.
+        const cut = Math.round(h * 0.75);
+        gfx.drawBitmap(sprite, x, y - 1, { src: { x: 0, y: 0, w, h: cut + 1 } });
+        gfx.drawBitmap(sprite, x, y + cut, { src: { x: 0, y: cut, w, h: h - cut } });
+      } else {
+        gfx.drawBitmap(sprite, x, y, { scale: m.scale, alpha: m.alpha, tint: m.tint ?? undefined });
+      }
+    });
   }
 
   private drawHuds(gfx: Gfx): void {

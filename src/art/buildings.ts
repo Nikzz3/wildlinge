@@ -1,6 +1,6 @@
 import type { Bitmap } from '../core/bitmap';
 import type { BuildingStyle } from '../core/types';
-import { canvas, clearPixel as clear, dot, FLAME, FLOWER, INDOOR, rect, stamp, STONE, WOOD } from './world-palette';
+import { blendDot, canvas, clearPixel as clear, dot, FLAME, FLOWER, hash, INDOOR, rect, SNOW, stamp, STONE, WOOD } from './world-palette';
 
 /**
  * Buildings are painted procedurally for any footprint (w 3–9, h 3–6 tiles).
@@ -47,14 +47,26 @@ const T = 16;
 const cache = new Map<string, Bitmap>();
 
 /** Building bitmap of w×h tiles (w*16 × h*16 px) with its door at column doorDx of the bottom row. */
-export function buildingBitmap(style: BuildingStyle, w: number, h: number, doorDx: number): Bitmap {
-  const key = `${style}:${w}:${h}:${doorDx}`;
+export function buildingBitmap(style: BuildingStyle, w: number, h: number, doorDx: number, winter = false): Bitmap {
+  const key = `${style}:${w}:${h}:${doorDx}:${winter}`;
   let b = cache.get(key);
   if (!b) {
     b = paint(style, Math.max(3, w), Math.max(3, h), Math.min(Math.max(0, doorDx), Math.max(3, w) - 1));
+    if (winter) snowCap(b);
     cache.set(key, b);
   }
   return b;
+}
+
+/** Snow accumulates on ridges and sags in little drifts over the upper shingles. */
+function snowCap(b: Bitmap): void {
+  for (let x = 3; x < b.w - 3; x++) {
+    const depth = Math.round(5 + Math.sin(x / 4) * 1.4 + Math.sin(x / 11)) + Math.floor(hash(x >> 1, 3) * 2);
+    rect(b, x, 0, 1, depth, SNOW.white);
+    rect(b, x, depth, 1, 2, SNOW.mid);
+    dot(b, x, depth + 2, SNOW.deep);
+    if (hash(x, 8) > 0.85) rect(b, x, depth + 1, 1, 4, SNOW.mid);
+  }
 }
 
 function paint(style: BuildingStyle, w: number, h: number, doorDx: number): Bitmap {
@@ -150,8 +162,11 @@ function slopedRoof(f: Frame, r: Ramp): void {
       if (face === 'front') {
         if (k === 0) c = r.light;
         else if (k === 3) c = r.dark;
-        else if ((x + (course % 2) * 3) % 6 === 0) c = r.mid;
-        else c = r.base;
+        else {
+          const tile = x + (course % 2) * 3;
+          const value = hash(Math.floor(tile / 6), course);
+          c = tile % 6 === 0 || value < 0.23 ? r.mid : tile % 6 === 1 && value > 0.7 ? r.light : r.base;
+        }
       } else if (face === 'left') c = k === 3 ? r.base : k === 0 ? r.hi : r.light;
       else c = k === 3 ? r.deep : k === 0 ? r.mid : r.dark;
       dot(b, x, y, c);
@@ -183,6 +198,10 @@ function slopedRoof(f: Frame, r: Ramp): void {
   rect(b, 0, R - 3, W, 1, r.light);
   rect(b, 0, R - 2, W, 1, r.dark);
   rect(b, 0, R - 1, W, 1, r.deep);
+  for (let x = 1; x < W - 1; x++) {
+    const length = 3 + (x % 8 < 2 ? 2 : 0);
+    for (let y = 0; y < length; y++) blendDot(b, x, R + y, y === 0 ? '#28153072' : '#331c3942');
+  }
 }
 
 function chimney(f: Frame, x: number, roof: Ramp): void {
@@ -208,7 +227,8 @@ function window(f: Frame, x: number, y: number, opts: { shutter?: string; flower
   const rows = opts.wide
     ? ['oooooooooooo', 'owwwwwwwwwwo', 'owGggggwGggo', 'owgGgggwgggo', 'owggggdwgggo', 'owwwwwwwwwwo', 'owgggggwgggo', 'owggggdwggdo', 'oooooooooooo']
     : ['oooooooooo', 'owwwwwwwwo', 'owGggwGggo', 'owgGgwgggo', 'owwwwwwwwo', 'owgggwgggo', 'owggdwggdo', 'owwwwwwwwo', 'oooooooooo'];
-  stamp(b, rows, { o: '#5a4a40', w: fr, g: INDOOR.glass, G: INDOOR.glassHi, d: INDOOR.glassDark }, x, y);
+  rect(b, x + 1, y + 1, w + 1, rows.length + 1, '#9e7c68');
+  stamp(b, rows, { o: '#4d393b', w: fr, g: INDOOR.glass, G: INDOOR.glassHi, d: INDOOR.glassDark }, x, y);
   if (opts.shutter) {
     for (const sx of [x - 2, x + w]) {
       rect(b, sx, y, 2, rows.length, opts.shutter);
@@ -216,8 +236,8 @@ function window(f: Frame, x: number, y: number, opts: { shutter?: string; flower
     }
   }
   if (opts.flowers) {
-    const box = ['.rGrRGrGr.', 'kmmmmmmmmk', 'kkkkkkkkkk'];
-    stamp(b, box, { r: FLOWER.red, R: FLOWER.redDark, G: '#4c9838', k: WOOD.deep, m: WOOD.mid }, x + (w - 10) / 2, y + rows.length - 1);
+    const box = ['..r..y.r..', 'grGryGgrGg', 'kmmmmmmmmk', 'kkkkkkkkkk'];
+    stamp(b, box, { r: FLOWER.red, R: FLOWER.redDark, G: '#4c9838', g: '#24704a', y: '#ffc144', k: WOOD.deep, m: WOOD.mid }, x + (w - 10) / 2, y + rows.length - 2);
   }
 }
 
@@ -306,12 +326,47 @@ function upperRow(f: Frame, windowH: number): number | null {
   return gap >= windowH + 4 ? top + Math.floor((gap - windowH) / 2) : null;
 }
 
+/** A projecting, timber-framed dormer over the door of a chalet. */
+function dormer(f: Frame, roof: Ramp): void {
+  const x = f.doorX + 8;
+  const y = f.roofH - 18;
+  const b = f.b;
+  for (let j = 0; j < 17; j++) {
+    const span = Math.min(j, 9);
+    rect(b, x - span + 4, y + j + 3, span * 2 + 1, 1, roof.dark);
+    rect(b, x - span, y + j, span * 2 + 1, 1, WOOD.deep);
+    rect(b, x - span + 2, y + j, span * 2 - 3, 1, j % 3 === 0 ? WOOD.mid : WOOD.base);
+  }
+  for (let j = 0; j <= 11; j++) {
+    rect(b, x - j - 1, y + j - 1, 3, 1, roof.deep);
+    rect(b, x + j - 1, y + j - 1, 3, 1, roof.deep);
+    rect(b, x - j - 1, y + j - 2, 2, 1, roof.hi);
+    rect(b, x + j, y + j - 2, 2, 1, roof.light);
+  }
+  stamp(b, [
+    '.ooooooooo.',
+    '.owwwwwwwo.',
+    '.owggdhgwo.',
+    '.owgdwhgwo.',
+    '.owddwddwo.',
+    'owwwwwwwwwo',
+    'ooooooooooo',
+  ], { o: WOOD.deep, w: '#fff2cd', g: '#60aab4', h: '#fff5b9', d: '#355579' }, x - 5, y + 9);
+}
+
 function house(w: number, h: number, doorDx: number, roof: Ramp, wallPal: WallPal, shutter: string): Bitmap {
   const f = frame(w, h, doorDx, h >= 6 ? 0.56 : 0.55);
   const timber = wallPal === TIMBER;
   const frameColor = timber ? '#f8f0e0' : undefined;
   wall(f, wallPal, { planks: timber });
   slopedRoof(f, roof);
+  if (doorDx > 0 && doorDx < w - 1) dormer(f, roof);
+  for (let c = 1; c < w; c++) {
+    const x = c * T;
+    rect(f.b, x - 1, f.roofH, 2, f.H - f.roofH - 4, WOOD.dark);
+    rect(f.b, x - 1, f.roofH, 1, f.H - f.roofH - 4, WOOD.base);
+    stamp(f.b, ['kkkkkk', '.mllm.', '..mm..'], { k: WOOD.deep, m: WOOD.mid, l: WOOD.light }, x - 3, f.roofH);
+  }
   if (w >= 4) chimney(f, (doorDx >= w / 2 ? 1 : w - 2) * T + 5, roof);
   const up = upperRow(f, 10);
   for (let c = 0; c < w; c++) {
@@ -319,6 +374,9 @@ function house(w: number, h: number, doorDx: number, roof: Ramp, wallPal: WallPa
     if (up !== null) window(f, c * T + 3, up, { shutter, flowers: true, frame: frameColor });
   }
   woodDoor(f);
+  stamp(f.b, ['.kkkkkkkkkkkk.', 'khllllllllllmk', 'kmmmbbbbmmmmdk', '.kkkkkkkkkkkk.'], {
+    k: WOOD.deep, h: roof.hi, l: roof.light, m: roof.mid, b: roof.base, d: roof.dark,
+  }, f.doorX + 1, f.H - 19);
   return f.b;
 }
 
@@ -453,6 +511,19 @@ function lab(w: number, h: number, doorDx: number): Bitmap {
     '..o..',
     '.ooo.',
   ], { o: FLAT_ROOF.deep, h: '#f04848', r: '#ffb0a0' }, W - 13, 1);
+  // Low banks of blue photovoltaic panels and their shadows.
+  for (let i = 0; i < Math.floor((W - 12) / 20); i++) {
+    const x = i * 20 + 6;
+    const y = R - 12;
+    if (y < vy + 5) continue;
+    rect(b, x + 2, y + 2, 17, 6, FLAT_ROOF.dark);
+    rect(b, x, y, 17, 6, '#2b405b');
+    for (let k = 0; k < 4; k++) {
+      rect(b, x + k * 4 + 1, y + 1, 3, 4, '#3e6891');
+      rect(b, x + k * 4 + 1, y + 1, 3, 1, '#69a2c4');
+      dot(b, x + k * 4 + 1, y + 2, '#89c2cf');
+    }
+  }
   // blue stripe + window bands
   rect(b, 2, R + 1, W - 4, 2, '#5c88d0');
   rect(b, 2, R + 1, W - 4, 1, '#88b0e8');
@@ -471,6 +542,19 @@ function lab(w: number, h: number, doorDx: number): Bitmap {
     if (up !== null) band(up + 1, c);
   }
   rect(b, 2, H - 8, W - 4, 1, '#88a0c8');
+  for (let c = 1; c < w; c++) {
+    const x = c * T;
+    rect(b, x - 1, R + 3, 2, H - R - 7, '#77889a');
+    rect(b, x - 1, R + 3, 1, H - R - 7, '#b9c9ce');
+  }
+  for (let x = 2; x < W - 2; x++) {
+    if (Math.abs(x - f.doorX - 8) < 13) continue;
+    const height = Math.floor(3 + hash(x >> 1, 4) * 4);
+    rect(b, x, H - 3 - height, 1, height, '#316752');
+    rect(b, x, H - 3 - height, 1, Math.floor(height * 0.6), '#69a552');
+    dot(b, x, H - 3 - height, hash(x, 34) < 0.2 ? '#ffbe46' : '#c0d85d');
+    rect(b, x, H - 3, 1, 2, '#5c6070');
+  }
   glassDoor(f, '#9aa4b8', '#4c5468');
   if (up === null) plaque(f, f.doorX + 8, R - 4, '#8890a8', '#4c5468', FLASK, { o: '#4c5468', w: '#ffffff', g: '#60d090', G: '#c8ffe0' });
   else plaque(f, f.doorX + 8, up - 3, '#8890a8', '#4c5468', FLASK, { o: '#4c5468', w: '#ffffff', g: '#60d090', G: '#c8ffe0' });
@@ -496,7 +580,7 @@ function hall(w: number, h: number, doorDx: number): Bitmap {
   // ashlar courses
   for (let y = f.roofH + 2; y < H - 6; y += 5) {
     rect(b, 3, y, W - 6, 1, HALL_WALL.mid);
-    for (let x = 6 + ((y / 5) % 2) * 6; x < W - 3; x += 12) rect(b, x, y - 4, 1, 4, HALL_WALL.mid);
+    for (let x = 6 + (Math.floor(y / 5) % 2) * 6; x < W - 3; x += 12) rect(b, x, y - 4, 1, 4, HALL_WALL.mid);
   }
   slopedRoof(f, ROOF_HALL);
   rect(b, 0, f.roofH - 3, W, 1, GOLD.base);
@@ -514,6 +598,10 @@ function hall(w: number, h: number, doorDx: number): Bitmap {
     }
   }
   stamp(b, PEAK_FLAME, { o: GOLD.deep, y: GOLD.base, h: GOLD.light, f: FLAME.rose, F: FLAME.inner }, cx - 6, f.roofH - 11);
+  // Moulding under the gable.
+  rect(b, 2, f.roofH - 2, W - 4, 1, GOLD.deep);
+  rect(b, 3, f.roofH - 1, W - 6, 1, GOLD.light);
+  rect(b, 3, f.roofH, W - 6, 3, '#9b8374');
   // pillars between window bays
   const pillar = (x: number) => {
     const top = f.roofH - 1;

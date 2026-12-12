@@ -7,17 +7,18 @@ export const SCREEN_W = 240;
 export const SCREEN_H = 160;
 
 export const COLORS = {
-  text: '#383838',
-  textShadow: '#d0d0c8',
-  textLight: '#f8f8f8',
-  textLightShadow: '#203038',
-  windowFill: '#f8f8f0',
-  windowFrame: '#285860',
-  windowInner: '#88c0b8',
-  darkFill: '#283840',
-  darkFrame: '#101820',
-  darkInner: '#5888a0',
-  barTrack: '#405048',
+  text: '#11293b',
+  textShadow: '#93653a2b',
+  textLight: '#fffae9',
+  textLightShadow: '#09182b',
+  windowFill: '#fff8e4',
+  windowFrame: '#18525b',
+  windowInner: '#8ccec1',
+  darkFill: '#15384a',
+  darkFrame: '#081b2c',
+  darkInner: '#52888e',
+  barTrack: '#354a57',
+  gold: '#ffc46b',
 } as const;
 
 type Surface = HTMLCanvasElement;
@@ -165,29 +166,44 @@ export class CanvasGfx implements Gfx {
   }
 
   drawWindow(x: number, y: number, w: number, h: number, style: 'light' | 'dark' = 'light'): void {
-    const [frame, inner, fill] =
-      style === 'light'
-        ? [COLORS.windowFrame, COLORS.windowInner, COLORS.windowFill]
-        : [COLORS.darkFrame, COLORS.darkInner, COLORS.darkFill];
-    // rounded outer frame (corners cut by 1px)
-    this.fillRect(x + 1, y, w - 2, h, frame);
-    this.fillRect(x, y + 1, w, h - 2, frame);
-    // inner light line
-    this.fillRect(x + 2, y + 2, w - 4, h - 4, inner);
-    // fill
+    const light = style === 'light';
+    const rim = light ? COLORS.windowInner : COLORS.darkInner;
+    const fill = light ? COLORS.windowFill : COLORS.darkFill;
+    // The three-pixel bevel also fits the small battle HUDs and area signs.
+    this.fillRect(x + 3, y + h, w - 5, 1, '#06132980');
+    this.fillRect(x + 4, y + h + 1, w - 6, 1, '#06132938');
+    this.fillRect(x + 3, y, w - 6, h, COLORS.darkFrame);
+    this.fillRect(x + 1, y + 1, w - 2, h - 2, COLORS.darkFrame);
+    this.fillRect(x, y + 3, w, h - 6, COLORS.darkFrame);
+    this.fillRect(x + 3, y + 1, w - 6, 1, rim);
+    this.fillRect(x + 1, y + 3, 1, h - 6, rim);
+    this.fillRect(x + 2, y + 2, w - 4, h - 4, light ? COLORS.windowFrame : '#24616d');
     this.fillRect(x + 3, y + 3, w - 6, h - 6, fill);
+    this.fillRect(x + 4, y + 3, w - 8, 1, light ? '#ffffff' : '#235264');
+    this.fillRect(x + 3, y + h - 7, w - 6, 4, light ? '#fcf0d3' : '#113246');
+    this.fillRect(x + 3, y + h - 4, w - 6, 1, light ? '#dfcba7' : '#0e2538');
+    // Brass corner fittings. Keep the full text area free for accents and descenders.
+    for (const sx of [x + 1, x + w - 4]) {
+      this.fillRect(sx, y + 1, 3, 1, '#ffe8a3');
+      this.fillRect(sx + 1, y + 2, 1, 1, COLORS.gold);
+      this.fillRect(sx + 1, y + h - 3, 1, 1, '#ecac53');
+    }
   }
 
   drawBar(x: number, y: number, w: number, h: number, frac: number, color: string, track: string = COLORS.barTrack): void {
     this.fillRect(x, y, w, h, track);
-    const fw = Math.round(w * Math.max(0, Math.min(1, frac)));
-    if (fw > 0) this.fillRect(x, y, fw, h, color);
+    const fw = frac > 0 ? Math.max(1, Math.round(w * Math.min(1, frac))) : 0;
+    if (fw > 0) {
+      this.fillRect(x, y, fw, h, color);
+      if (h >= 2) this.fillRect(x, y, fw, 1, '#ffffea70');
+      if (h >= 3) this.fillRect(x, y + h - 1, fw, 1, '#081c3b4d');
+    }
   }
 
   hpColor(frac: number): string {
-    if (frac > 0.5) return '#48c850';
-    if (frac > 0.2) return '#f0b820';
-    return '#e83828';
+    if (frac > 0.5) return '#34ce85';
+    if (frac > 0.2) return '#ffbd38';
+    return '#f45042';
   }
 
   overlay(color: string, alpha: number): void {

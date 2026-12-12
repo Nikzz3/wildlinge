@@ -84,7 +84,8 @@ above is from 400 runs) and `npx tsx scripts/balance-at.ts <trainerId> <level> [
 - TypeScript (strict), bundled with esbuild (`scripts/build.mjs`) into `dist/`.
 - Electron shell: `electron/main.cjs` + `electron/preload.cjs` (save file in userData).
   The renderer is a plain web page and also runs in a normal browser (localStorage save).
-- Rendering: one 240×160 canvas, scaled with integer factors and `image-rendering: pixelated`.
+- Rendering uses one 240×160 canvas with pixelated scaling. Desktop uses integer zoom.
+  Touch layouts fit the screen between or above the controls.
 - Audio: Web Audio API chiptune synth (pulse / triangle / noise), all music composed in code.
 - Tests: Vitest (`npm test`) for pure logic and data validation; Playwright e2e
   (`npm run e2e`) drives the built game in headless Chromium through the debug API.
@@ -136,16 +137,18 @@ body but keeps the exported signatures; other modules import only from these ent
 ### Screen layout conventions (240×160)
 
 - Dialog box: x=0, y=112, w=240, h=48, 2 text lines (line height 16, text inset 10px).
-- Overworld: 16×16 tiles, 15×10 visible. Camera centers on the player (player drawn at
-  screen pixel 112,72). Outside-map area shows the map's `border` tile.
+- Overworld: 16×16 tiles, 15×10 visible. The outdoor camera anchors the player at (112,72).
+  Small rooms stay centered until the player approaches the dialog box.
+  Outside-map area shows the map's `border` tile.
 - Battle: enemy creature (48×48 front sprite) top-right on a platform, enemy HUD top-left;
   player creature (64×64 back sprite) bottom-left, player HUD right; text/command box
   bottom 48px.
 
 ### Input
 
-Arrows/WASD = d-pad, `Z`/`Space`/`J` = A (confirm/interact), `X`/`Backspace`/`K`/`Esc` = B
-(cancel; hold to run), `Enter` = START (menu), `Shift`/`Tab` = SELECT.
+Arrows/WASD = d-pad, `Z`/`Y`/`Space`/`J` = A (confirm/interact), `X`/`Backspace`/`K`/`Esc` = B
+(cancel or hold to run), `Enter` = START (menu), `Shift`/`Tab` = SELECT.
+Touch buttons capture pointers independently so B and a direction can be held together.
 
 ### Determinism & testing
 
@@ -155,12 +158,13 @@ The debug API is `window.__game` (see `src/engine/debug.ts`).
 
 ## Visual style guide
 
-- Bright, saturated handheld palette; 1px dark outlines on characters, creatures and UI
-  icons (outline = darkened version of the fill hue, not pure black); tiles mostly without
-  outlines but with 2–3 tone texture. Light source top-left.
-- UI windows: off-white fill `#f8f8f0`, frame in deep teal `#285860` with a light inner
-  line `#88c0b8`, 2px rounded corners. Text `#383838` with shadow `#d0d0c8` on light
-  windows; white text with shadow `#203038` on dark windows.
+- Warm light, cool shadows and atmospheric depth. Keep 1px dark outlines on characters,
+  creatures and icons. Ground texture and foliage use stable map coordinates so they stay
+  still as the camera moves. Only the water, weather and light change with time.
+- The title, portraits and website share the alpine landscape in `src/scenes/alvenland.ts`.
+  Paint static layers once and animate highlights and particles over them.
+- UI windows pair warm ivory (`#fff8e4`) with dark teal (`#15384a`). Use gold for focus and
+  cool highlights for edges. Shared colors and frames live in `src/engine/gfx.ts`.
 - Overworld characters: 16×16, 4 directions, 3 frames (stand, step A, step B).
 - Creatures: front 48×48, back 64×64, icon 24×24, rendered from a resolution-independent
   shape description (see `src/art/shapes.ts`).

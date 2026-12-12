@@ -1,115 +1,175 @@
-/** Chunky block-letter logo ("WILDLINGE", "ENDE") built in code: gradient face, extrusion and outline. */
-import { type Bitmap, bitmapFromRows, createBitmap, getPixel, parseColor, setPixel } from '../core/bitmap';
+/** Alpine sign lettering, cut from gold with a dark enamel edge. */
+import { type Bitmap, bitmapFromRows, createBitmap, parseColor, setPixel } from '../core/bitmap';
 import type { Gfx } from '../core/contracts';
-import { gradientBitmap, lazy } from './fx';
+import { lazy } from './fx';
 
-/** 8-row block letters with 2px strokes (only the letters the game needs). */
-const LETTERS: Readonly<Record<string, readonly string[]>> = {
-  W: ['##....##', '##....##', '##....##', '##.##.##', '##.##.##', '########', '###..###', '##....##'],
-  I: ['##', '##', '##', '##', '##', '##', '##', '##'],
-  L: ['##....', '##....', '##....', '##....', '##....', '##....', '######', '######'],
-  D: ['#####..', '######.', '##..###', '##...##', '##...##', '##..###', '######.', '#####..'],
-  N: ['##...##', '###..##', '####.##', '#######', '##.####', '##..###', '##...##', '##...##'],
-  G: ['.#####.', '#######', '##...##', '##.....', '##..###', '##...##', '#######', '.#####.'],
-  E: ['######', '######', '##....', '#####.', '#####.', '##....', '######', '######'],
+const LETTERS: Record<string, string[]> = {
+  W: [
+    '###.........###',
+    '.###.......###.',
+    '.###.......###.',
+    '.###...#...###.',
+    '..###.###.###..',
+    '..###.###.###..',
+    '..###########..',
+    '...#########...',
+    '...####.####...',
+    '...###...###...',
+    '....#.....#....',
+  ],
+  I: [
+    '#####',
+    '#####',
+    '.###.',
+    '.###.',
+    '.###.',
+    '.###.',
+    '.###.',
+    '.###.',
+    '.###.',
+    '#####',
+    '#####',
+  ],
+  L: [
+    '####.....',
+    '####.....',
+    '.###.....',
+    '.###.....',
+    '.###.....',
+    '.###.....',
+    '.###.....',
+    '.###...##',
+    '.########',
+    '#########',
+    '########.',
+  ],
+  D: [
+    '#######...',
+    '########..',
+    '.########.',
+    '.###...###',
+    '.###...###',
+    '.###...###',
+    '.###...###',
+    '.###...###',
+    '.########.',
+    '########..',
+    '#######...',
+  ],
+  N: [
+    '####...###',
+    '####...###',
+    '#####..###',
+    '######.###',
+    '##########',
+    '##########',
+    '###.######',
+    '###..#####',
+    '###...####',
+    '###...####',
+    '###....###',
+  ],
+  G: [
+    '..#######.',
+    '.#########',
+    '#########.',
+    '###.......',
+    '###.......',
+    '###..#####',
+    '###..#####',
+    '###....###',
+    '##########',
+    '.########.',
+    '..######..',
+  ],
+  E: [
+    '#########',
+    '########.',
+    '.#######.',
+    '.###.....',
+    '.#######.',
+    '.######..',
+    '.#####...',
+    '.###.....',
+    '.#######.',
+    '########.',
+    '#########',
+  ],
 };
 
-const ROWS = 8;
-/** Extrusion depth in screen pixels. */
-const DEPTH = 3;
-
-/** Gold face gradient (top → bottom), edge highlights, extrusion and outline. */
-const PALETTE = {
-  face: ['#fff8d0', '#ffe478', '#f8b440', '#f07830', '#d84828'],
-  highlight: '#fffff0',
-  lowlight: '#a83028',
-  extrude: '#7c2040',
-  outline: '#1e0818',
-} as const;
-
-export interface LogoLetter {
-  /** Letter with outline and extrusion. */
-  full: Bitmap;
-  /** Only the letter face (for shine / flash effects), aligned with `full`. */
-  face: Bitmap;
-  /** Offset of the bitmap inside the word. */
-  x: number;
-}
-
 export interface LogoWord {
-  letters: LogoLetter[];
+  letters: { full: Bitmap; face: Bitmap; x: number }[];
   w: number;
   h: number;
 }
 
-function letterBitmaps(rows: readonly string[], scale: number): Omit<LogoLetter, 'x'> {
-  const lw = rows[0]!.length * scale;
-  const lh = ROWS * scale;
-  const w = lw + 2;
-  const h = lh + DEPTH + 2;
-  const ink = (x: number, y: number): boolean => {
-    if (x < 0 || y < 0 || x >= lw || y >= lh) return false;
-    return rows[Math.floor(y / scale)]![Math.floor(x / scale)] === '#';
-  };
-  const solid = (x: number, y: number): boolean => {
-    for (let d = 0; d <= DEPTH; d++) if (ink(x, y - d)) return true;
-    return false;
-  };
-  const grad = gradientBitmap(1, lh, PALETTE.face, 0.5);
-  const full = createBitmap(w, h);
-  const face = createBitmap(w, h);
-  const hl = parseColor(PALETTE.highlight);
-  const ll = parseColor(PALETTE.lowlight);
-  const ex = parseColor(PALETTE.extrude);
-  const ol = parseColor(PALETTE.outline);
-  const white = parseColor('#ffffff');
-  for (let y = -1; y < lh + DEPTH + 1; y++)
-    for (let x = -1; x < lw + 1; x++) {
-      const px = x + 1;
-      const py = y + 1;
-      if (ink(x, y)) {
-        const top = !ink(x, y - 1);
-        const bottom = !ink(x, y + 1);
-        setPixel(full, px, py, top ? hl : bottom ? ll : getPixel(grad, 0, y));
-        setPixel(face, px, py, white);
-      } else if (solid(x, y)) setPixel(full, px, py, ex);
-      else if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) setPixel(full, px, py, ol);
+const GOLD = ['#fffde2', '#fff4b3', '#ffde76', '#ffbc48', '#ff993d', '#ffb439', '#ffdf61'].map(parseColor);
+
+function blockWord(word: string): LogoWord {
+  const w = [...word].reduce((n, ch) => n + LETTERS[ch]![0]!.length * 2 + 3, 1);
+  const arch = word.length > 4 ? 5 : 1;
+  const h = 30 + arch;
+  let left = 0;
+  const letters = [...word].map((ch) => {
+    const rows = LETTERS[ch]!;
+    const width = rows[0]!.length * 2 + 4;
+    const full = createBitmap(width, h);
+    const face = createBitmap(width, h);
+    const rise = (x: number) => Math.round(arch * ((left + x - w / 2) / (w / 2)) ** 2);
+    const ink = (x: number, y: number) => rows[Math.floor((y - rise(x) - 2) / 2)]?.[Math.floor((x - 2) / 2)] === '#';
+    // Extrude from back to front, then bevel the lit face.
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < width; x++) {
+        if (!ink(x, y)) continue;
+        for (let d = -2; d <= 5; d++) {
+          const r = d === -2 || d === 5 ? 1 : 2;
+          for (let k = -r; k <= r; k++) setPixel(full, x + k, y + d, parseColor('#101632'));
+        }
+      }
     }
-  return { full, face };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < width; x++) {
+        if (!ink(x, y)) continue;
+        for (let d = 1; d <= 3; d++) setPixel(full, x, y + d, parseColor(d === 3 ? '#86323b' : '#c3542c'));
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < width; x++) {
+        if (!ink(x, y)) continue;
+        const r = y - rise(x) - 2;
+        let gold = GOLD[Math.floor(r * GOLD.length / 22)]!;
+        if (!ink(x, y - 1) || !ink(x - 1, y)) gold = parseColor('#fffde6');
+        else if (!ink(x, y + 1) || !ink(x + 1, y)) gold = parseColor('#e6742e');
+        else if (r === 11) gold = parseColor('#ffe880');
+        setPixel(full, x, y, gold);
+        setPixel(face, x, y, parseColor('#ffffff'));
+      }
+    }
+    const letter = { full, face, x: left };
+    left += width - 1;
+    return letter;
+  });
+  return { letters, w, h };
 }
 
-/** Builds a word from block letters; spaces/unknown letters leave a gap. */
-function blockWord(word: string, scale: number): LogoWord {
-  const letters: LogoLetter[] = [];
-  let x = 0;
-  for (const ch of word) {
-    const rows = LETTERS[ch];
-    if (!rows) {
-      x += 4 * scale;
-      continue;
-    }
-    letters.push({ ...letterBitmaps(rows, scale), x });
-    x += (rows[0]!.length + 1) * scale;
-  }
-  return { letters, w: x - scale + 2, h: ROWS * scale + DEPTH + 2 };
-}
+export const titleLogo = lazy(() => blockWord('WILDLINGE'));
+export const endLogo = lazy(() => blockWord('ENDE'));
 
-export const titleLogo = lazy(() => blockWord('WILDLINGE', 3));
-export const endLogo = lazy(() => blockWord('ENDE', 3));
-
-/** Draws a word with its top-left at (x, y). */
 export function drawWord(gfx: Gfx, word: LogoWord, x: number, y: number): void {
   for (const l of word.letters) gfx.drawBitmap(l.full, x + l.x, y);
 }
 
-/** A narrow white shine band over the letter faces at word-relative column `shineX`. */
 export function drawShine(gfx: Gfx, word: LogoWord, x: number, y: number, shineX: number): void {
-  gfx.clipped(x + shineX, y, 5, word.h, () => {
-    for (const l of word.letters) gfx.drawBitmap(l.face, x + l.x, y, { alpha: 0.7 });
-  });
+  for (let row = 0; row < word.h; row += 2) {
+    gfx.clipped(x + shineX - row / 2, y + row, 5, 2, () => {
+      for (const l of word.letters) {
+        if (l.x > shineX + 5 || l.x + l.face.w < shineX - row / 2) continue;
+        gfx.drawBitmap(l.face, x + l.x, y, { alpha: 0.67 });
+      }
+    });
+  }
 }
 
-/** 7×7 "©" sign (the font has none). */
 export const copyrightSign = lazy(() =>
   bitmapFromRows(['..###..', '.#...#.', '#.###.#', '#.#...#', '#.###.#', '.#...#.', '..###..'], { '#': '#ffffff' }),
 );

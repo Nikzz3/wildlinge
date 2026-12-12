@@ -1,20 +1,14 @@
-/**
- * App icon from the game's own art: Zündli in front of the Alpenglut on a rounded square in the title's
- * sunset palette. Drawn at 64×64 and scaled with nearest neighbour to build/icon.png (1024 px), then
- * build/icon-256.png (Linux), build/icon.icns via sips (small sizes) + iconutil (macOS). scripts/package.mjs picks both up.
- * Usage: npx tsx scripts/make-icon.ts
- */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+/** Zündli at sunset. Regenerate the desktop and browser icons with npx tsx scripts/make-icon.ts. */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { creatureSprite } from '../src/art';
-import { blit, type Bitmap, createBitmap, parseColor, setPixel } from '../src/core/bitmap';
+import { type Bitmap, blit, createBitmap, getPixel, mix, parseColor, scaleNearest, setPixel } from '../src/core/bitmap';
+import { alvenland } from '../src/scenes/alvenland';
 import { encodePng, writePng } from './lib/png';
 
 const N = 64;
-const INSET = 5;
-const RADIUS = 12;
-/** Title sky, top → bottom (src/scenes/panorama.ts). */
-const SKY = ['#262252', '#3a2860', '#58306c', '#80386e', '#a8486c', '#d06462', '#ec8c60', '#f8b868'];
+const INSET = 4;
+const RADIUS = 13;
+const valley = alvenland(240, 160);
 
 function insideRounded(x: number, y: number, inset: number, r: number): boolean {
   const lo = inset;
@@ -25,75 +19,57 @@ function insideRounded(x: number, y: number, inset: number, r: number): boolean 
   return (x - cx) ** 2 + (y - cy) ** 2 <= r * r + r * 0.6;
 }
 
-function paint(b: Bitmap, test: (x: number, y: number) => boolean, color: string): void {
-  const c = parseColor(color);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (insideRounded(x, y, INSET, RADIUS) && test(x, y)) setPixel(b, x, y, c);
-}
-
-function drawIcon(): Bitmap {
+function drawIcon(closeUp: boolean): Bitmap {
   const b = createBitmap(N, N);
-  const top = INSET;
-  const h = N - 2 * INSET;
-  // stepped sunset sky
-  paint(b, () => true, SKY[0]!);
-  SKY.forEach((color, i) => paint(b, (_x, y) => y >= top + Math.floor((i * h) / SKY.length), color));
-  // the Alpenglut: concentric glow behind the creature
-  const gx = 32;
-  const gy = 30;
-  for (const [r, color] of [[20, '#f06040'], [16, '#f87848'], [12, '#ffa058'], [8, '#ffd088']] as const) {
-    paint(b, (x, y) => (x - gx) ** 2 + (y - gy) ** 2 <= r * r, color);
-  }
-  // a few stars
-  for (const [x, y] of [[12, 12], [20, 8], [47, 10], [54, 16], [9, 20]] as const) paint(b, (px, py) => px === x && py === y, '#f8f0ff');
-  // mountains: a back range and the front peak
-  paint(b, (x, y) => y >= 44 - Math.max(0, 9 - Math.abs(x - 14) * 0.9) || y >= 44 - Math.max(0, 10 - Math.abs(x - 50) * 0.8), '#8a5276');
-  paint(b, (x, y) => y >= 50 - Math.max(0, 14 - Math.abs(x - 32) * 0.75), '#562a5a');
-  paint(b, (_x, y) => y >= 54, '#40204a');
-  // Zündli, standing in front of the glow
-  const sprite = creatureSprite('zuendli', 'front');
-  blit(b, sprite, Math.round((N - sprite.w) / 2), 58 - sprite.h);
-  // dark rim
-  const rim = parseColor('#1a1030');
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) {
-      const inside = insideRounded(x, y, INSET, RADIUS);
-      const edge = inside && !insideRounded(x, y, INSET + 1, RADIUS - 1);
-      if (edge) setPixel(b, x, y, rim);
-      if (!inside) setPixel(b, x, y, [0, 0, 0, 0]);
+  for (let y = INSET; y < N - INSET; y++) {
+    for (let x = INSET; x < N - INSET; x++) {
+      const shade = getPixel(valley, Math.round(120 + (x - 32) * 3.45), Math.round((y - 3) * 2.55));
+      const glow = 1 - Math.hypot(x - 31, y - 29) / 21;
+      setPixel(b, x, y, mix(shade, '#fff0ae', glow));
     }
+  }
+  for (const [x, y] of [[12, 15], [17, 10], [44, 14], [49, 11], [38, 9], [54, 21]] as const) {
+    setPixel(b, x, y, parseColor('#fff5bf'));
+    if (x % 2) for (const d of [-1, 1]) {
+      setPixel(b, x + d, y, parseColor('#ffcf74'));
+      setPixel(b, x, y + d, parseColor('#ffcf74'));
+    }
+  }
+  const sprite = creatureSprite('zuendli', 'front');
+  if (closeUp) blit(b, scaleNearest(sprite, 2), -6, -3);
+  else blit(b, sprite, 8, 8);
+  for (let y = 0; y < N; y++) {
+    const gold = parseColor(y < 26 ? '#ffea98' : y < 40 ? '#ffac53' : '#c56a35');
+    for (let x = 0; x < N; x++) {
+      if (!insideRounded(x, y, INSET, RADIUS)) setPixel(b, x, y, [0, 0, 0, 0]);
+      else if (!insideRounded(x, y, INSET + 1, RADIUS - 1)) setPixel(b, x, y, parseColor('#0c1b36'));
+      else if (!insideRounded(x, y, INSET + 2, RADIUS - 2)) setPixel(b, x, y, gold);
+    }
+  }
   return b;
 }
 
-const icon = drawIcon();
+const icon = drawIcon(false);
+const portrait = drawIcon(true);
+const pngAt = (px: number) => px < N ? encodePng(scaleNearest(portrait, px / N)) : encodePng(icon, px / N);
 mkdirSync('build', { recursive: true });
 writePng('build/icon.png', icon, 1024 / N);
-// Linux AppImage icon (scripts/appimage.mjs): hicolor/256x256, the size desktop integrators install.
 writePng('build/icon-256.png', icon, 256 / N);
+writePng('website/assets/icon.png', portrait);
 
-// macOS .icns: crisp integer scales from the 64 px art, sips for the two small sizes.
-const set = 'build/icon.iconset';
-rmSync(set, { recursive: true, force: true });
-mkdirSync(set);
-const sizes: [string, number][] = [
-  ['icon_16x16', 16], ['icon_16x16@2x', 32], ['icon_32x32', 32], ['icon_32x32@2x', 64], ['icon_128x128', 128],
-  ['icon_128x128@2x', 256], ['icon_256x256', 256], ['icon_256x256@2x', 512], ['icon_512x512', 512], ['icon_512x512@2x', 1024],
-];
-for (const [file, px] of sizes) {
-  const out = `${set}/${file}.png`;
-  if (px >= N) writePng(out, icon, px / N);
-  else execFileSync('sips', ['-z', String(px), String(px), 'build/icon.png', '--out', out], { stdio: 'ignore' });
+// ICNS stores each resolution in a tagged chunk with a big-endian length, including the header.
+function chunk(tag: string, data: Buffer): Buffer {
+  const header = Buffer.alloc(8);
+  header.write(tag);
+  header.writeUInt32BE(8 + data.length, 4);
+  return Buffer.concat([header, data]);
 }
-execFileSync('iconutil', ['-c', 'icns', set, '-o', 'build/icon.icns']);
-rmSync(set, { recursive: true, force: true });
-// Windows .ico: PNG-compressed entries (supported since Vista).
-const pngAt = (px: number): Buffer => {
-  if (px >= N) return encodePng(icon, px / N);
-  const tmp = `build/icon-${px}.png`;
-  execFileSync('sips', ['-z', String(px), String(px), 'build/icon.png', '--out', tmp], { stdio: 'ignore' });
-  const data = readFileSync(tmp);
-  rmSync(tmp);
-  return data;
-};
+const sizes = { icp4: 16, icp5: 32, icp6: 64, ic07: 128, ic08: 256, ic09: 512, ic10: 1024,
+  ic11: 32, ic12: 64, ic13: 256, ic14: 512 };
+const chunks = Object.entries(sizes).map(([tag, px]) => chunk(tag, pngAt(px)));
+writeFileSync('build/icon.icns', chunk('icns', Buffer.concat(chunks)));
+
+// Windows .ico: PNG-compressed entries.
 const images = [16, 32, 48, 64, 128, 256].map((px) => ({ px, data: pngAt(px) }));
 const header = Buffer.alloc(6 + 16 * images.length);
 header.writeUInt16LE(1, 2);

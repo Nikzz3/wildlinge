@@ -35,6 +35,19 @@ export function toHex([r, g, b]: Rgba): string {
   return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
+/** Linear interpolation between two opaque colors. */
+export function mix(a: Rgba | string, b: Rgba | string, amount: number): Rgba {
+  const from = typeof a === 'string' ? parseColor(a) : a;
+  const to = typeof b === 'string' ? parseColor(b) : b;
+  const t = Math.max(0, Math.min(1, amount));
+  return [
+    from[0] + (to[0] - from[0]) * t,
+    from[1] + (to[1] - from[1]) * t,
+    from[2] + (to[2] - from[2]) * t,
+    255,
+  ];
+}
+
 /**
  * Builds a bitmap from text rows. Each character is looked up in `palette`
  * ('#rrggbb' colors). '.' is transparent unless the palette defines it.

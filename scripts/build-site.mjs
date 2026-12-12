@@ -3,6 +3,7 @@
  * + version.json (read by website/main.js; the version comes from the game build). Used by CI and for manual deploys.
  * Usage: npm run site
  */
+import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
@@ -19,8 +20,16 @@ function gitHead() {
 
 rmSync('_site', { recursive: true, force: true });
 cpSync('website', '_site', { recursive: true, filter: (src) => !/(Dockerfile|Caddyfile)$/.test(src) });
+// The standalone HTML preview stays silent. The assembled website shares the game's synth.
+await build({
+  entryPoints: ['website/main.js'],
+  inject: ['src/audio/index.ts'],
+  bundle: true,
+  minify: true,
+  outfile: '_site/main.js',
+});
 mkdirSync('_site/play');
-for (const f of ['index.html', 'game.js']) cpSync(`dist/${f}`, `_site/play/${f}`);
+for (const f of ['index.html', 'game.js', 'icon.png']) cpSync(`dist/${f}`, `_site/play/${f}`);
 writeFileSync('_site/version.json', JSON.stringify({ version, commit }));
 
 // Cloudflare caches .css/.js for hours while HTML is always fresh, so new HTML would run against

@@ -15,6 +15,7 @@ await build({
   define: { __WILDLINGE_VERSION__: JSON.stringify(version) },
 });
 copyFileSync('src/index.html', 'dist/index.html');
+copyFileSync('website/assets/icon.png', 'dist/icon.png');
 // read by package.mjs (app metadata) and build-site.mjs (website's version.json)
 writeFileSync('dist/version.json', JSON.stringify({ version }));
 console.log(`built dist/ (v${version})`);

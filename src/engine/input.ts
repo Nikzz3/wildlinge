@@ -37,6 +37,17 @@ export class KeyboardInput implements Input {
       const b = KEYS[e.key.toLowerCase()];
       if (b) this.setButton(b, false);
     });
+    // Each button captures its own pointer so a direction can be held together with B.
+    for (const b of BUTTONS) {
+      const button = target.document.querySelector<HTMLButtonElement>(`[data-key="${b}"]`);
+      if (!button) continue;
+      button.addEventListener('pointerdown', (event) => {
+        button.setPointerCapture(event.pointerId);
+        this.setButton(b, true);
+      });
+      button.addEventListener('lostpointercapture', () => this.setButton(b, false));
+      button.addEventListener('contextmenu', (event) => event.preventDefault());
+    }
     target.addEventListener('blur', () => {
       for (const b of [...this.down]) this.setButton(b, false);
     });

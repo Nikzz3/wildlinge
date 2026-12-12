@@ -2,16 +2,103 @@
 <html lang="de">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#081a2d" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
     <title>Wildlinge – Alpenglühen</title>
+    <link rel="icon" href="icon.png" />
     <style>
-      html, body { margin: 0; height: 100%; background: #0c1418; overflow: hidden; }
-      body { display: flex; align-items: center; justify-content: center; }
-      canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; user-select: none; }
+      body {
+        background: radial-gradient(ellipse at 50% 60%, #314568 0%, #122c42 50%, #041021 100%);
+        color: #c7e4ec; font: 14px system-ui, sans-serif;
+        display: grid; place-content: center; justify-items: center;
+      }
+      main { position: relative; }
+      canvas {
+        image-rendering: pixelated; width: calc(240px * var(--scale, 1)); height: auto; display: block;
+        box-shadow: 0 0 0 3px #041123, 0 0 0 4px #537280, 0 18px 72px #01091799;
+      }
+      .keys {
+        display: flex; align-items: center; justify-content: center; gap: 24px;
+        position: absolute; top: calc(100% + 15px); width: 100%; white-space: nowrap;
+      }
+      kbd { padding: 3px 7px; font: bold 12px system-ui; border: 1px solid #4e6f80; background: #10293c; border-radius: 4px; margin-right: 3px; }
+      .controls, .keys[hidden] { display: none; }
+      @media (pointer: coarse) {
+        body {
+          --side: clamp(42px, 12.5vw, 60px);
+          padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+          gap: clamp(26px, 7dvh, 70px); touch-action: none; -webkit-tap-highlight-color: transparent;
+          background: linear-gradient(155deg, #245260, #142d46 60%, #08192d);
+        }
+        main::after {
+          content: ''; position: absolute; inset: -8px; pointer-events: none;
+          box-shadow: 0 2px 0 #60838b, 0 -3px 0 #041123, inset 0 0 0 7px #081529; border-radius: 7px;
+        }
+        canvas { width: min(94vw, 780px, calc(150dvh - 432px)); }
+        .keys { display: none; }
+        .controls { display: grid; width: min(92vw, 560px); grid-template-columns: 1fr 1fr; row-gap: 16px; }
+        button {
+          color: #e1f5f8; border: none; padding: 0; touch-action: none;
+          font: 800 20px/1 system-ui, sans-serif; background: linear-gradient(#315168, #152639);
+          box-shadow: inset 0 2px #658495, 0 4px #040e1a, 0 6px 6px #03112480;
+        }
+        button:active { transform: translateY(3px); filter: brightness(1.25); box-shadow: 0 1px #041326; }
+        .pad { display: grid; grid: repeat(3, var(--side)) / repeat(3, var(--side)); position: relative; }
+        .pad::before { content: ''; grid-area: 2 / 2; background: #243d53; box-shadow: 0 4px #040e1a; }
+        .pad button { border-radius: 8px; }
+        [data-key=up] { grid-area: 1 / 2; }
+        [data-key=left] { grid-area: 2 / 1; }
+        [data-key=right] { grid-area: 2 / 3; }
+        [data-key=down] { grid-area: 3 / 2; }
+        .actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+        .actions button {
+          width: calc(var(--side) * 1.27); aspect-ratio: 1; border-radius: 50%; color: #162336; font-size: 24px;
+          background: linear-gradient(#ffe594, #ffa540); box-shadow: inset 0 3px #fff1c8, 0 5px #a7462a, 0 8px 0 #040e1a;
+        }
+        .actions [data-key=b] { margin-top: var(--side); background: linear-gradient(#9ff2dc, #4abbba); box-shadow: inset 0 3px #eefff7, 0 5px #17616a, 0 8px 0 #040e1a; }
+        .actions [data-key=a] { margin-bottom: var(--side); }
+        .system { grid-column: span 2; display: flex; justify-content: center; gap: 16px; }
+        .system button { width: 90px; height: 42px; font-size: 13px; letter-spacing: 1px; border-radius: 22px; }
+      }
+      @media (pointer: coarse) and (orientation: landscape) {
+        body { --side: clamp(34px, 5.4vw, 54px); }
+        canvas { width: min(140dvh, calc(100vw - 7 * var(--side) - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+        .controls {
+          position: fixed; top: 50%; transform: translateY(-50%); width: auto; pointer-events: none;
+          left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right));
+        }
+        .controls button { pointer-events: auto; }
+        .system { justify-content: space-between; padding: 0 1.5vw; }
+      }
     </style>
   </head>
   <body>
-    <canvas id="screen" width="240" height="160"></canvas>
+    <main>
+      <canvas id="screen" width="240" height="160" aria-label="Wildlinge – Alpenglühen"></canvas>
+      <div class="keys" hidden>
+        <span><kbd>↑ ← ↓ →</kbd> Bewegen</span><span><kbd>Z</kbd> Bestätigen</span>
+        <span><kbd>X</kbd> Zurück</span><span><kbd>Enter</kbd> Start</span>
+      </div>
+    </main>
+    <div class="controls">
+      <div class="pad">
+        <button data-key="up" aria-label="Oben">▲</button>
+        <button data-key="left" aria-label="Links">◀</button>
+        <button data-key="right" aria-label="Rechts">▶</button>
+        <button data-key="down" aria-label="Unten">▼</button>
+      </div>
+      <div class="actions">
+        <button data-key="b" aria-label="Zurück und Rennen">B</button>
+        <button data-key="a" aria-label="Bestätigen">A</button>
+      </div>
+      <div class="system">
+        <button data-key="select">SELECT</button>
+        <button data-key="start">START</button>
+      </div>
+    </div>
     <script src="game.js"></script>
   </body>
 </html>

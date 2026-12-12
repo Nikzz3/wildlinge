@@ -1,11 +1,11 @@
 /** Shop: KAUFEN (list with prices) / VERKAUFEN (bag in sell mode) / ZURÜCK. */
-import { icon, itemIcon } from '../../art';
+import { icon } from '../../art';
 import type { GameContext, Gfx } from '../../core/contracts';
 import type { ItemDef } from '../../core/types';
 import { getItem } from '../../data';
 import { addItem, itemCount, spendMoney } from '../../state';
 import { runBag } from './bag';
-import { drawRowHighlight, drawScrollbar, labelText, ListCursor, Screen, text, W, withBackdrop } from './common';
+import { drawItemStage, drawRowHighlight, drawScrollbar, labelText, ListCursor, Screen, text, W, withBackdrop } from './common';
 
 const MAX_STACK = 999;
 
@@ -68,9 +68,9 @@ class BuyScreen extends Screen {
 
     const item = this.items[this.cursor.index];
     gfx.drawWindow(2, 46, 84, 62);
+    drawItemStage(gfx, 5, 49, 78, 2, item?.id);
     if (item) {
-      gfx.drawBitmap(itemIcon(item.id), 28, 50, { scale: 2 });
-      labelText(gfx, 'Im Beutel', 9, 82);
+      labelText(gfx, 'Im Beutel', 9, 81);
       text(gfx, `×${itemCount(g.state, item.id)}`, 78, 90, 'right');
     }
     gfx.drawWindow(0, 112, W, 48);

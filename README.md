@@ -40,6 +40,9 @@ die Hüterinnen hilft ein Team, das mehr als einen Typ abdeckt. Und kauf vor dem
 | Enter | **START** – Menü (Lexikon, Team, Beutel, Trainerpass, Speichern, Optionen) |
 | Umschalt oder Tab | **SELECT** |
 
+Auf dem Smartphone erscheinen Steuerkreuz und Tasten im Hochformat unter dem Spiel und im
+Querformat seitlich. Halte **B** und eine Richtung gleichzeitig gedrückt, um zu rennen.
+
 Im Optionsmenü lassen sich Textgeschwindigkeit, Lautstärke und Kampfanimationen einstellen.
 Vollbild: Menü *Ansicht → Vollbild*.
 
@@ -62,7 +65,7 @@ npm run package  # erstellt release/Wildlinge-<plattform>-<arch>/ (Standard: akt
 npm run package -- win32 x64  # Windows-Version (geht auch vom Mac aus)
 npm run dmg      # macOS-DMG zum Installieren per Drag & Drop (release/Wildlinge-macos-<arch>.dmg; braucht macOS)
 npm run appimage # Linux-AppImage mit Startmenü-Eintrag (release/Wildlinge-linux-x64.AppImage)
-npx tsx scripts/make-icon.ts   # App-Icons neu erzeugen (build/icon.png, .icns, .ico; braucht macOS)
+npx tsx scripts/make-icon.ts   # App-Icons und Website-Symbol neu erzeugen
 ```
 
 ### Website und Releases
@@ -78,7 +81,8 @@ veröffentlicht sie. Die Website liegt in `website/`; der Browser-Build des Spie
   und wird von Hand erhöht (z. B. `1.1.0` → nächste Release `v1.1.0`).
 - Die Version wird ins Spiel gebaut und steht unten rechts auf dem Titelbildschirm (lokal: `…-dev`).
 - Die Download-Links zeigen auf `releases/latest/download/<datei>`; die Dateinamen deshalb nicht ändern.
-- Lokale Vorschau: `website/index.html` im Browser öffnen (oder `npm run site` und `_site/` ansehen).
+- Mit `npx tsx scripts/render-cover.ts` lassen sich Titelbild, Abzeichen und Lexikonbilder aus der Spielgrafik neu erzeugen.
+- Für die Vorschau mit Musik und Spiel `npm run site` ausführen und `_site/index.html` öffnen.
 
 ## Spielstand
 

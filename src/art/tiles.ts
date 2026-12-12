@@ -35,13 +35,17 @@ export interface TileNeighbours {
  * map's baseTile, used when no neighbour is a better fit) and picks variants such as the
  * cave-palette entrance inside caves. Cached.
  */
-export function cellFrames(id: TileId, nb: TileNeighbours, base: TileId): readonly Bitmap[] {
+export function cellFrames(id: TileId, nb: TileNeighbours, base: TileId, x = 0, y = 0): readonly Bitmap[] {
+  // Four tiles in each direction form one continuous terrain sample. Keep the cache
+  // bounded, including the infinite out-of-bounds tiles the camera can see.
+  const seed = (x & 3) + (y & 3) * 4;
+  const variant = VARIED.has(id) ? seed + (base === 'snow' && (id === 'cliff' || id === 'path') ? 16 : 0) : 0;
   const e = tileEdges(id, nb);
   const cave = id === 'cave_entrance' && (base === 'cave_floor' || [nb.n, nb.e, nb.s, nb.w].some((o) => o === 'cave_wall' || o === 'cave_floor'));
   const under = tileUnderlay(id, nb, base);
   const ue = WALLS.has(under) ? tileEdges(under, nb) : 0;
-  return cached(`cell:${id}:${e}:${cave ? 'cave' : ''}/${under}:${ue}`, () => {
-    const top = cave ? caveEntrance(e, true) : tileFrames(id, e);
+  return cached(`cell:${id}:${variant}:${e}:${cave ? 'cave' : ''}/${under}:${ue}`, () => {
+    const top = cave ? caveEntrance(e, true) : tileFrames(id, e, variant);
     if (top.every(isOpaque)) return top;
     return top.map((f) => {
       const b = copyBitmap(tileFrames(under, ue)[0]!);
@@ -57,19 +61,23 @@ export function cellFrames(id: TileId, nb: TileNeighbours, base: TileId): readon
  * Transparent pixels show the ground underneath and translucent ones (SHADOW) darken it —
  * prefer cellFrames, which composites the right ground per cell.
  */
-export function tileFrames(id: TileId, edges = 0): readonly Bitmap[] {
+export function tileFrames(id: TileId, edges = 0, variant = 0): readonly Bitmap[] {
   const e = AUTOTILED.has(id) ? edges & 15 : 0;
-  return cached(`${id}:${e}`, () => BUILDERS[id](e));
+  return cached(`${id}:${e}:${variant}`, () => BUILDERS[id](e, variant));
 }
 
 /** Optional 16×16 overlay drawn above characters standing on the tile (front grass blades), else null. */
-export function tileOverlay(id: TileId): Bitmap | null {
-  if (!overlayCache.has(id)) {
+export function tileOverlay(id: TileId, x = 0, y = 0): Bitmap | null {
+  const seed = (x & 3) + (y & 3) * 4;
+  const key = `${id}:${seed}`;
+  if (!overlayCache.has(key)) {
     const gap = id === 'tallgrass' ? GRASS.deep : id === 'snow_grass' ? FROST.deep : null;
-    overlayCache.set(id, gap ? grassOverlay(tileFrames(id)[0]!, gap) : null);
+    overlayCache.set(key, gap ? grassOverlay(tileFrames(id, 0, seed)[0]!, gap) : null);
   }
-  return overlayCache.get(id) ?? null;
+  return overlayCache.get(key) ?? null;
 }
+
+const VARIED: ReadonlySet<TileId> = new Set(['grass', 'flowers', 'path', 'water', 'snow', 'cliff', 'cave_wall', 'cave_floor', 'tallgrass', 'snow_grass']);
 
 /** Tile ids whose art depends on the edge mask. */
 export const AUTOTILED: ReadonlySet<TileId> = new Set<TileId>([
@@ -166,7 +174,7 @@ function groundOf(o: TileId | null): TileId | null {
 }
 
 const frameCache = new Map<string, readonly Bitmap[]>();
-const overlayCache = new Map<TileId, Bitmap | null>();
+const overlayCache = new Map<string, Bitmap | null>();
 
 function cached(key: string, build: () => readonly Bitmap[]): readonly Bitmap[] {
   let frames = frameCache.get(key);
@@ -226,14 +234,38 @@ const wave = (side: number, along: number) => (side === EDGE_N || side === EDGE_
 // Ground textures
 // ---------------------------------------------------------------------------
 
-const TUFT = ['l.l', 'm.m', '.m.'];
-const TUFT_SPOTS: readonly (readonly [number, number])[] = [[1, 1], [9, 3], [5, 7], [13, 9], [1, 12], [9, 13]];
+// Smooth periodic noise. Features span several tiles without a seam at the edge.
+function field(x: number, y: number, period: number): number {
+  const mask = 64 / period - 1;
+  const u = Math.floor(x / period);
+  const v = Math.floor(y / period);
+  const tx = x / period - u;
+  const ty = y / period - v;
+  const row = (j: number) => hash(u & mask, j & mask, period) * (1 - tx) + hash((u + 1) & mask, j & mask, period) * tx;
+  return row(v) * (1 - ty) + row(v + 1) * ty;
+}
 
-function grassBase(spots = TUFT_SPOTS): Bitmap {
-  const b = canvas(S, S, GRASS.base);
-  for (const [x, y] of spots) stampWrap(b, TUFT, { l: GRASS.light, m: GRASS.mid }, x, y);
-  // a few single light specks for texture
-  for (const [x, y] of [[6, 2], [14, 5], [3, 9], [11, 11], [6, 15]] as const) dotWrap(b, x, y, GRASS.light);
+function grassBase(seed = 0): Bitmap {
+  const b = canvas(S, S);
+  const X = (seed & 3) * S;
+  const Y = (seed >> 2) * S;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const n = field(X + x, Y + y, 16) + field(X + x, Y + y, 4) * 0.34 + hash(x, y, seed) * 0.11;
+      dot(b, x, y, n < 0.43 ? '#6cb152' : n < 0.67 ? '#82bb51' : n < 0.87 ? GRASS.base : n < 1.09 ? '#97c855' : '#a8d05c');
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = Math.floor(hash(i, seed, 41) * S);
+    const y = Math.floor(hash(i, seed, 42) * S);
+    const sunny = field(X + x, Y + y, 8) > 0.53;
+    if (i < 3) {
+      stampWrap(b, i % 2 ? ['.h..', 'lm.h', '.mm.'] : ['.hh', 'lm.'], {
+        h: sunny ? GRASS.light : '#9acc54', l: GRASS.base, m: sunny ? '#76b554' : GRASS.mid,
+      }, x, y);
+    } else dotWrap(b, x, y, sunny ? GRASS.light : GRASS.mid);
+  }
+  if (seed === 7 || seed === 14) stampWrap(b, ['.y.w', 'mgmm'], { y: FLOWER.yellow, w: '#fffbd1', g: GRASS.dark, m: GRASS.mid }, 5, 8);
   return b;
 }
 
@@ -247,12 +279,11 @@ function stampWrap(b: Bitmap, rows: readonly string[], pal: Pal, x: number, y: n
   });
 }
 
-function grass(): Bitmap[] {
-  return [grassBase()];
+function grass(_: number, seed: number): Bitmap[] {
+  return [grassBase(seed)];
 }
 
-function flowers(): Bitmap[] {
-  const spots: readonly (readonly [number, number])[] = [[13, 1], [6, 6], [0, 13]];
+function flowers(_: number, seed: number): Bitmap[] {
   const heads: readonly { x: number; y: number; petal: string; shade: string; center: string; sway: number }[] = [
     { x: 1, y: 1, petal: FLOWER.red, shade: FLOWER.redDark, center: FLOWER.yellow, sway: 1 },
     { x: 9, y: 4, petal: FLOWER.white, shade: FLOWER.whiteShade, center: FLOWER.yellow, sway: -1 },
@@ -260,38 +291,36 @@ function flowers(): Bitmap[] {
     { x: 11, y: 11, petal: FLOWER.red, shade: FLOWER.redDark, center: FLOWER.yellow, sway: 1 },
   ];
   return [0, 1].map((f) => {
-    const b = grassBase(spots);
+    const b = grassBase(seed);
     for (const h of heads) {
-      const sx = f === 1 ? h.sway : 0;
+      const sx = (f === 1 ? h.sway : 0) + ((seed + h.y) % 3 - 1);
+      const petal = (seed + h.x) % 3 === 1 ? FLOWER.yellow : h.petal;
       dotWrap(b, h.x + 1, h.y + 4, GRASS.dark);
       dotWrap(b, h.x + 2, h.y + 4, GRASS.mid);
       dotWrap(b, h.x + 1 + (sx > 0 ? 1 : 0), h.y + 3, GRASS.dark);
-      stampWrap(b, ['.PP.', 'PccQ', '.QQ.'], { P: h.petal, Q: h.shade, c: h.center }, h.x + sx, h.y);
+      stampWrap(b, ['.PP.', 'PccQ', '.QQ.'], { P: petal, Q: petal === FLOWER.yellow ? FLOWER.yellowDark : h.shade, c: h.center }, h.x + sx, h.y);
     }
     return b;
   });
 }
 
-function tallgrassArt(): Bitmap {
-  const pal: Pal = { o: GRASS.deep, d: GRASS.dark, m: GRASS.mid, b: GRASS.base, l: GRASS.light, h: GRASS.hi };
-  return stampRows([
-    'd.ho.ho.d.ho.ho.',
-    'dohlohlodohlohlo',
-    'ohlbhlbmohlbhlbm',
-    'hlbmlbmmhlbmlbmm',
-    'lbbmbmmdlbbmbmmd',
-    'bbmmmmddbbmmmmdd',
-    'bmmdmddobmmdmddo',
-    'oddodooo.ho.hood',
-    'o.ho.ho.dohlohlo',
-    'dohlohlodhlbhlbm',
-    'ohlbhlbmolbmlbmm',
-    'hlbmlbmmhbbmbmmd',
-    'lbbmbmmdbbmmmmdd',
-    'bbmmmmddbmmdmddo',
-    'bmmdmddodmddoddo',
-    'oddodoooooooo.oo',
-  ], pal, GRASS.dark);
+function tallgrassArt(seed: number): Bitmap {
+  const b = canvas(S, S, GRASS.deep);
+  // Draw the rear row first and let the blades in front overlap its roots.
+  for (let row = 0; row <= 3; row++) {
+    for (let x = 0; x < S; x += 2) {
+      const n = hash(x, row, seed);
+      const y = row * 5 - Math.floor(3 * n);
+      const turn = n < 0.22 ? -1 : 1;
+      rect(b, x, y + 1, 2, 5, n < 0.35 ? GRASS.deep : GRASS.dark);
+      rect(b, x, y + 1, 1, 3, GRASS.mid);
+      dotWrap(b, x + turn, y + 1, GRASS.mid);
+      dotWrap(b, x, y + 5, GRASS.dark);
+      dotWrap(b, x, y + 1, GRASS.base);
+      dotWrap(b, x + turn, y, n > 0.79 ? GRASS.hi : GRASS.light);
+    }
+  }
+  return b;
 }
 
 /** Front blades of the lower rows — drawn over a character's feet. The top row keeps only blade tips. */
@@ -320,25 +349,26 @@ const FROST_MAP: Pal = {
   [GRASS.deep]: FROST.deep, [GRASS.dark]: FROST.dark, [GRASS.mid]: FROST.mid, [GRASS.base]: FROST.base, [GRASS.light]: FROST.light, [GRASS.hi]: FROST.hi,
 };
 
-function path(e: number): Bitmap[] {
+function path(e: number, seed: number): Bitmap[] {
   const b = canvas(S, S, PATH.base);
-  const pebbles: readonly (readonly [number, number])[] = [[3, 3], [11, 2], [7, 8], [14, 11], [2, 13], [9, 14]];
-  for (const [x, y] of pebbles) {
-    dotWrap(b, x, y, PATH.light);
-    dotWrap(b, x + 1, y, PATH.mid);
-    dotWrap(b, x, y + 1, PATH.mid);
+  for (let i = 0; i < 9; i++) {
+    const x = Math.floor(hash(i, seed, 21) * S);
+    const y = Math.floor(hash(i, seed, 22) * S);
+    if (i < 2) stampWrap(b, ['.ll.', 'mmdm'], { l: PATH.light, m: PATH.mid, d: i ? PATH.mid : PATH.dark }, x, y);
+    else dot(b, x, y, i % 2 ? PATH.light : PATH.mid);
   }
-  for (const [x, y] of [[6, 4], [13, 6], [1, 8], [10, 11], [5, 12], [15, 15]] as const) dotWrap(b, x, y, PATH.mid);
-  for (const [x, y] of [[8, 1], [0, 5], [12, 9], [4, 15]] as const) dotWrap(b, x, y, PATH.hi);
   // soft fringe: transparent (the neighbouring ground shows) + a shaded line on the dirt
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
       const hit = edgeHit(e, x, y, 3);
       if (!hit) continue;
-      const depth = 1 + wave(hit.side, hit.along);
+      const depth = 1 + wave(hit.side, hit.along + seed);
       if (hit.t < depth) clearPixel(b, x, y);
       else if (hit.t === depth) dot(b, x, y, hash(hit.along, hit.side) < 0.25 ? PATH.dark : PATH.mid);
     }
+  if (seed >= 16) return [recolor(b, {
+    [PATH.light]: '#e6d5c4', [PATH.base]: '#c5b4ac', [PATH.mid]: '#ac9fa1', [PATH.dark]: '#88788c',
+  })];
   return [b];
 }
 
@@ -369,13 +399,19 @@ function sand(e: number): Bitmap[] {
   return [b];
 }
 
-function snow(e: number): Bitmap[] {
+function snow(e: number, seed: number): Bitmap[] {
   const b = canvas(S, S, SNOW.base);
-  const drifts: readonly (readonly [number, number])[] = [[2, 3], [10, 1], [6, 9], [13, 7], [1, 13], [10, 13]];
-  for (const [x, y] of drifts) {
-    stampWrap(b, ['.ww.', 'm..m'], { w: SNOW.white, m: SNOW.mid }, x, y);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const h = field((seed & 3) * S + x, (seed >> 2) * S + y, 16);
+      if (h > 0.62) dot(b, x, y, h > 0.77 ? SNOW.white : '#f5f9ff');
+      if (h < 0.24) dot(b, x, y, h < 0.15 ? SNOW.mid : '#dfedff');
+    }
+  for (let i = 0; i < 3; i++) {
+    const x = Math.floor(hash(i, seed, 27) * S);
+    const y = Math.floor(hash(i, seed, 28) * S);
+    stampWrap(b, ['.ww.', 'm...'], { w: SNOW.white, m: SNOW.mid }, x, y);
   }
-  for (const [x, y] of [[7, 5], [15, 11], [4, 15]] as const) dotWrap(b, x, y, SNOW.dark);
   // soft drift edge: transparent fringe + blue shading on the snow side
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
@@ -390,30 +426,33 @@ function snow(e: number): Bitmap[] {
   return [b];
 }
 
-function water(e: number): Bitmap[] {
-  const phase = [0, 1, 2, 1];
-  const waves: readonly (readonly [number, number])[] = [[1, 2], [9, 5], [4, 10], [12, 13]];
-  return phase.map((p, f) => {
-    const b = canvas(S, S, WATER.base);
-    for (const [x, y] of [[6, 0], [14, 8], [0, 6], [8, 12]] as const) stampWrap(b, ['mm.m'], { m: WATER.mid }, x - p, y);
-    for (const [x, y] of waves) {
-      const dx = (y & 4) !== 0 ? -p : p;
-      stampWrap(b, ['.lhl.', 'm...m'], { l: WATER.light, h: WATER.hi, m: WATER.mid }, x + dx, y);
-    }
-    if (f === 1) dotWrap(b, 6, 7, WATER.hi);
-    if (f === 3) dotWrap(b, 14, 1, WATER.hi);
-    // shoreline: dark bank line, shallow band with drifting foam, shadow under north/west banks
+function water(e: number, seed: number): Bitmap[] {
+  const X = (seed & 3) * S;
+  const Y = (seed >> 2) * S;
+  // Intersect two trains of waves. Smooth turquoise shallows break up the
+  // reflections near shore and the bank casts a shadow to the southeast.
+  return Array.from({ length: 8 }, (_, frame) => {
+    const b = canvas(S, S);
+    const t = frame * Math.PI / 4;
     for (let y = 0; y < S; y++)
       for (let x = 0; x < S; x++) {
-        const hit = edgeHit(e, x, y, 4);
-        if (!hit) continue;
-        const shaded = hit.side === EDGE_N || hit.side === EDGE_W;
-        const foam = hash((hit.along + p * 3) & 15, hit.side) < 0.3;
-        if (hit.t < 0) clearPixel(b, x, y);
-        else if (hit.t === 0) dot(b, x, y, WATER.deep);
-        else if (hit.t === 1) dot(b, x, y, foam ? WATER.foam : shaded ? WATER.dark : WATER.light);
-        else if (hit.t === 2) dot(b, x, y, shaded ? WATER.mid : foam ? WATER.hi : WATER.light);
-        else if (hit.t === 3 && !shaded && foam) dot(b, x, y, WATER.light);
+        const u = (X + x) * Math.PI / 32;
+        const v = (Y + y) * Math.PI / 32;
+        const ripple = Math.sin(u * 2 + v * 15 + t) + Math.sin(u * 3 - v * 10 - t) + Math.cos(u * 4 + v * 8 + t);
+        const depth = field(X + x, Y + y, 16);
+        const hit = edgeHit(e, x, y, 6);
+        const d = hit ? hit.t - Math.round(Math.sin(hit.along * Math.PI / 8)) : S;
+        const shaded = hit && (hit.side === EDGE_N || hit.side === EDGE_W);
+        if (d < 0) continue;
+        const shoal = depth * 0.66 + (d < 12 ? (12 - d) / 12 : 0) + ripple * 0.065;
+        let col: string = shoal > 1 ? '#79e6c2' : shoal > 0.78 ? '#4cd6c1' : shoal > 0.57 ? '#25beb8' :
+          shoal > 0.4 ? '#21aaaf' : shoal > 0.23 ? '#1c9aa9' : '#228da8';
+        if (ripple > 2.3) col = ripple > 2.8 ? WATER.foam : ripple > 2.54 ? WATER.hi : WATER.light;
+        if (d <= 1 && shaded) col = d === 0 ? WATER.deep : WATER.dark;
+        else if (d < 4 && shaded) col = ripple > 1.5 ? WATER.light : WATER.mid;
+        else if (d === 0) col = '#208688';
+        else if (d < 4 && ripple > 0.5) col = WATER.foam;
+        dot(b, x, y, col);
       }
     return b;
   });
@@ -658,20 +697,42 @@ function ledge(e: number): Bitmap[] {
   return [b];
 }
 
-/** Rock face (seamless): tall, uneven slabs so it reads vertical rather than as a stacked wall. */
-function slabFace(ramp: Ramp, outline: string): Bitmap {
-  const b = canvas(S, S, outline);
-  blobs(b, [
-    { cx: 2.5, cy: 3, rx: 4.2, ry: 7 },
-    { cx: 9.5, cy: 1, rx: 4.6, ry: 6 },
-    { cx: 14.5, cy: 7, rx: 3.6, ry: 6.5 },
-    { cx: 6.5, cy: 10.5, rx: 4.4, ry: 6.5 },
-    { cx: 12, cy: 14, rx: 4, ry: 5 },
-  ], ramp, outline, { wrap: true });
+/** Fractured stone planes. Stagger the joints and run the strata across tile
+ * boundaries. The west facet of each stone catches light and the foot recedes. */
+function slabFace(ramp: Ramp, seed: number, cave = false): Bitmap {
+  const b = canvas(S, S);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const X = (seed & 3) * S + x;
+      const Y = ((seed >> 2) & 3) * S + y;
+      const warp = field(X, Y, 4) * 2 + field(X, Y, 16) * 6;
+      const u = (X + warp) / 8;
+      const v = (Y + warp + Math.sin(X * Math.PI / 16) * 3) / (cave ? 8 : 16);
+      const rowMask = cave ? 7 : 3;
+      let near = 9;
+      let far = 9;
+      let light = 0;
+      for (let j = Math.floor(v) - 1; j <= Math.floor(v) + 1; j++)
+        for (let i = Math.floor(u) - 1; i <= Math.floor(u) + 1; i++) {
+          const a = hash(i & 7, j & rowMask, 31);
+          const dx = u - i - a * 0.75 - 0.125;
+          const dy = v - j - hash(i & 7, j & rowMask, 73) * 0.75 - 0.125;
+          const d = dx * dx + dy * dy;
+          if (d < near) {
+            far = near;
+            near = d;
+            light = 0.74 - a * 0.48 - dx * 0.67 - dy * 0.52;
+          } else if (d < far) far = d;
+        }
+      const seam = far - near;
+      if (seam < 0.12) light += light > 0.75 ? 0.2 : -0.24;
+      dot(b, x, y, light < 0.13 ? ramp.deep : light < 0.32 ? ramp.dark : light < 0.54 ? ramp.mid :
+        light < 0.75 ? ramp.base : light < 0.99 ? ramp.light : ramp.hi);
+    }
   return b;
 }
 
-const cliffRock = () => slabFace(ROCK, ROCK.deep);
+const GLACIER = { hi: '#fff4e6', light: '#d1dcee', base: '#9baacb', mid: '#747fa7', dark: '#515885', deep: '#33395f' };
 
 /** One step darker along a ramp (for the shaded lower face of cliffs). */
 function darker(r: Ramp): Pal {
@@ -682,34 +743,40 @@ function darker(r: Ramp): Pal {
  * Raised rock: where the cliff starts (N edge) a flat, lit top surface with a bright rim;
  * where it ends (S edge) a darker foot and a cast shadow on the ground below.
  */
-function cliff(e: number): Bitmap[] {
-  const b = cliffRock();
+function cliff(e: number, seed = 0): Bitmap[] {
+  const ramp = seed >= 16 ? GLACIER : ROCK;
+  const b = slabFace(ramp, seed);
   if (has(e, EDGE_S)) {
     // lower face in shade: recolour rows 8.. one step darker
-    const dark = recolor(b, darker(ROCK));
+    const dark = recolor(b, darker(ramp));
     for (let y = 8; y < S; y++) for (let x = 0; x < S; x++) setPixel(b, x, y, getPixel(dark, x, y));
   }
   for (let x = 0; x < S; x++) {
     if (has(e, EDGE_N)) {
       const top = wave(EDGE_N, x) > 1 ? 1 : 0;
-      const rim = 4 + (wave(EDGE_S, x + 5) > 1 ? 1 : 0);
+      const rim = 4 + (wave(EDGE_S, x + seed) > 1 ? 1 : 0);
       for (let y = 0; y < top; y++) clearPixel(b, x, y);
-      for (let y = top; y < rim; y++) dot(b, x, y, hash(x, y, 13) < 0.12 ? ROCK.base : hash(x, y, 14) < 0.1 ? ROCK.hi : ROCK.light);
-      dot(b, x, top, ROCK.hi);
-      dot(b, x, rim, ROCK.hi);
-      dot(b, x, rim + 1, ROCK.dark);
+      for (let y = top; y < rim; y++) dot(b, x, y, hash(x, y, 13) < 0.12 ? ramp.base : hash(x, y, 14) < 0.1 ? ramp.hi : ramp.light);
+      dot(b, x, top, ramp.hi);
+      dot(b, x, rim, ramp.hi);
+      dot(b, x, rim + 1, ramp.dark);
+      if (seed >= 16) {
+        const ice = Math.floor(4 * hash(x >> 1, seed, 93));
+        rect(b, x, 0, 1, rim + ice, SNOW.mid);
+        rect(b, x, 0, 1, rim + ice - 2, SNOW.white);
+      }
     }
     if (has(e, EDGE_S)) {
       const foot = 13 - (wave(EDGE_S, x) > 1 ? 1 : 0);
-      dot(b, x, foot, ROCK.deep);
+      dot(b, x, foot, ramp.deep);
       for (let y = foot + 1; y < S; y++) {
         clearPixel(b, x, y);
         dot(b, x, y, y === foot + 1 ? SHADOW_DEEP : SHADOW);
       }
     }
   }
-  if (has(e, EDGE_W)) for (let y = 0; y < S; y++) if (getPixel(b, 0, y)[3] === 255) dot(b, 0, y, ROCK.light);
-  if (has(e, EDGE_E)) for (let y = 0; y < S; y++) if (getPixel(b, S - 1, y)[3] === 255) dot(b, S - 1, y, ROCK.deep);
+  if (has(e, EDGE_W)) for (let y = 0; y < S; y++) if (getPixel(b, 0, y)[3] === 255) dot(b, 0, y, ramp.light);
+  if (has(e, EDGE_E)) for (let y = 0; y < S; y++) if (getPixel(b, S - 1, y)[3] === 255) dot(b, S - 1, y, ramp.deep);
   // round the outer corners
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
@@ -763,48 +830,31 @@ function bridge(e: number): Bitmap[] {
 // Cave
 // ---------------------------------------------------------------------------
 
-function caveFloor(): Bitmap[] {
+function caveFloor(_: number, seed: number): Bitmap[] {
   const b = canvas(S, S, CAVE.base);
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
-      const n = hash(x, y, 21);
-      if (n < 0.08) dot(b, x, y, CAVE.mid);
-      else if (n > 0.96) dot(b, x, y, CAVE.light);
+      const n = field((seed & 3) * S + x, (seed >> 2) * S + y, 8) + hash(x, y, 21) * 0.1;
+      if (n < 0.3) dot(b, x, y, CAVE.mid);
+      else if (n < 0.58) dot(b, x, y, '#74698e');
     }
-  for (const [x, y] of [[3, 3], [11, 6], [6, 12], [14, 13]] as const)
-    stampWrap(b, ['lb', 'bd'], { l: CAVE.light, b: CAVE.base, d: CAVE.dark }, x, y);
-  stampWrap(b, ['m...', '.mm.', '...m'], { m: CAVE.mid }, 8, 1);
-  stampWrap(b, ['.m', 'm.', 'm.'], { m: CAVE.mid }, 1, 8);
+  for (let i = 0; i < 2; i++)
+    stampWrap(b, ['lb', 'bd'], { l: CAVE.light, b: CAVE.base, d: CAVE.dark }, Math.floor(hash(i, seed) * S), Math.floor(hash(i, seed, 4) * S));
   return [b];
 }
 
 const CAVE_ROCK: Ramp = { hi: CAVE.light, light: CAVE.base, base: CAVE.mid, mid: CAVE.dark, dark: CAVE.deep, deep: CAVE.deepest };
 
-/**
- * Cave walls: an uneven rock mass seen from above (one big lump, smaller ones, cracks — no
- * egg-carton grid); where the floor lies to the south, a lit slab face like outdoor cliffs.
- */
-function caveWall(e: number): Bitmap[] {
-  const b = canvas(S, S, CAVE.deepest);
-  blobs(b, [
-    { cx: 6, cy: 6.5, rx: 7, ry: 6 },
-    { cx: 14.5, cy: 2, rx: 3.6, ry: 3.2 },
-    { cx: 13.5, cy: 11, rx: 4.8, ry: 4.2 },
-    { cx: 3, cy: 15, rx: 3.8, ry: 2.8 },
-    { cx: 9.5, cy: 15.5, rx: 2.8, ry: 2.2 },
-  ], CAVE_ROCK, CAVE.deepest, { wrap: true });
-  for (const [x, y] of [[3, 8], [4, 8], [5, 9], [6, 10], [9, 3], [10, 4]] as const) dot(b, x, y, CAVE.deep);
+/** Near the southern edge of a ledge, pick out the lip over a darker vertical face. */
+function caveWall(e: number, seed = 0): Bitmap[] {
+  const b = slabFace(CAVE_ROCK, seed, true);
   if (has(e, EDGE_S)) {
-    const face = slabFace(CAVE_ROCK, CAVE.deepest);
-    for (let y = 0; y < S; y++)
-      for (let x = 0; x < S; x++) {
-        const top = 6 + wave(EDGE_S, x);
-        if (y < top) continue;
-        setPixel(b, x, y, getPixel(face, x, y));
-        if (y === top) dot(b, x, y, CAVE.light);
-        if (y === top - 1) dot(b, x, y, CAVE.deepest);
-        if (y === S - 1) dot(b, x, y, CAVE.deepest);
-      }
+    for (let x = 0; x < S; x++) {
+      const top = 6 + wave(EDGE_S, x + seed);
+      dot(b, x, top - 1, CAVE.deepest);
+      dot(b, x, top, CAVE.light);
+      for (let y = top + 1; y < S; y++) blendDot(b, x, y, y === S - 1 ? CAVE.deepest : '#10162a60');
+    }
   }
   if (has(e, EDGE_N)) for (let x = 0; x < S; x++) dot(b, x, 0, x % 3 === 0 ? CAVE.base : CAVE.light);
   if (has(e, EDGE_W)) rect(b, 0, 0, 1, S, CAVE.dark);
@@ -877,6 +927,19 @@ function wallWindow(e: number): Bitmap[] {
     'owwwwwwwwo',
     'oooooooooo',
   ], { o: INDOOR.trimDark, h: '#ffffff', w: INDOOR.wallMid, g: INDOOR.glass, G: INDOOR.glassHi }, 3, 2);
+  // Curtain ties and a polished sill frame the sunlit glass.
+  stamp(b, [
+    'kkk........kkk',
+    'rrd........drr',
+    'rd..........dr',
+    'rd..........dr',
+    'yy..........yy',
+    'rd..........dr',
+    'rrd........drr',
+    'rrd........drr',
+    'kkk........kkk',
+    '..llllllllll..',
+  ], { k: WOOD.deep, r: '#cf4b42', d: '#81303e', y: '#ffbe4d', l: WOOD.light }, 1, 2);
   return [b];
 }
 
@@ -933,8 +996,8 @@ function floorWood(): Bitmap[] {
   return [b];
 }
 
-const FLOOR_LIGHT = '#e8bf8c';
-const FLOOR_WARM = '#d8ab78';
+const FLOOR_LIGHT = '#d8935f';
+const FLOOR_WARM = '#c47d57';
 
 function floorTile(): Bitmap[] {
   const b = canvas(S, S);
@@ -1016,6 +1079,37 @@ function furniture(e: number, top: Ramp, front: Ramp, y0: number, topRows: numbe
 
 function table(e: number): Bitmap[] {
   const b = furniture(e, WOOD, WOOD, 1, 10, 2);
+  // Dress the outer corners of joined tables, leaving small ones clear.
+  if (has(e, EDGE_N) && has(e, EDGE_W) && !has(e, EDGE_E) && !has(e, EDGE_S)) {
+    rect(b, 5, 4, 7, 12, '#ae3d41');
+    rect(b, 6, 4, 1, 12, '#fdc06e');
+    rect(b, 10, 4, 1, 12, '#fdc06e');
+    stamp(b, [
+      '...y..rr..',
+      '.rryGrhyG.',
+      '.GrGgGy...',
+      '..gGggG...',
+      '...bdd....',
+      '..ahlld...',
+      '..lhbmd...',
+      '...mmdkk..',
+      '....kkk...',
+    ], { y: FLOWER.yellow, r: FLOWER.red, g: TREE.deep, G: TREE.base, a: '#fff0ca', h: '#ffffed', l: '#77d7cb', b: '#45a7ad', m: '#2c818f', d: '#234e67', k: '#66363e' }, 4, 3);
+  }
+  if (has(e, EDGE_S) && has(e, EDGE_W) && !has(e, EDGE_E) && !has(e, EDGE_N)) {
+    rect(b, 5, 0, 7, 10, '#ae3d41');
+    rect(b, 6, 0, 1, 10, '#fdc06e');
+    rect(b, 10, 0, 1, 10, '#fdc06e');
+  }
+  if (has(e, EDGE_N) && has(e, EDGE_E) && !has(e, EDGE_W)) {
+    stamp(b, [
+      '.kkkk.',
+      'kwwwwk',
+      'wddddw',
+      'kwwwwk',
+      '.kkkk.',
+    ], { k: WOOD.mid, d: '#794433', w: '#fff2cf' }, 3, 5);
+  }
   if (has(e, EDGE_S)) {
     const legs = ['dk', 'dk', 'oo'];
     const pal = { d: WOOD.dark, k: WOOD.deep, o: WOOD.deep };
@@ -1145,7 +1239,7 @@ function stairs(): Bitmap[] {
     { y: 9, top: WOOD.light, front: WOOD.base },
     { y: 13, top: WOOD.hi, front: WOOD.light },
   ];
-  rect(b, 0, 0, S, 1, '#000000');
+  rect(b, 0, 0, S, 1, '#14192b');
   for (const s of steps) {
     rect(b, 1, s.y, S - 2, 2, s.top);
     rect(b, 1, s.y + 2, S - 2, 1, s.front);
@@ -1282,12 +1376,12 @@ function flame(): Bitmap[] {
 }
 
 function voidTile(): Bitmap[] {
-  return [canvas(S, S, '#000000')];
+  return [canvas(S, S, '#101a2a')];
 }
 
-const BUILDERS: Record<TileId, (e: number) => readonly Bitmap[]> = {
+const BUILDERS: Record<TileId, (e: number, variant: number) => readonly Bitmap[]> = {
   grass,
-  tallgrass: () => [tallgrassArt()],
+  tallgrass: (_, seed) => [tallgrassArt(seed)],
   path,
   flowers,
   tree,
@@ -1300,7 +1394,7 @@ const BUILDERS: Record<TileId, (e: number) => readonly Bitmap[]> = {
   cliff,
   sign,
   snow,
-  snow_grass: () => [recolor(tallgrassArt(), FROST_MAP)],
+  snow_grass: (_, seed) => [recolor(tallgrassArt(seed), FROST_MAP)],
   ice_rock: iceRock,
   cave_wall: caveWall,
   cave_floor: caveFloor,

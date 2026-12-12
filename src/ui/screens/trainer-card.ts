@@ -1,12 +1,12 @@
-/** Trainer card: name, number, money, Lexikon, play time and the 4 badge slots. */
+/** Trainer pass with a lakeside portrait and four inset badge mounts. */
 import { badgeIcon, trainerPortrait } from '../../art';
 import type { GameContext, Gfx } from '../../core/contracts';
 import { playTime } from '../../state';
-import { drawBackdrop, labelText, lightText, PAL, Screen, shade, text } from './common';
+import { alpineView } from './alpine';
+import { drawBackdrop, labelText, lightText, PAL, peaks, Screen, text } from './common';
 import { badgeSlots, trainerNumber } from './logic';
 
 const CARD = { x: 6, y: 6, w: 228, h: 148 } as const;
-const BAND = '#3f8088';
 
 class TrainerCardScreen extends Screen {
   readonly name = 'trainer-card';
@@ -26,49 +26,62 @@ class TrainerCardScreen extends Screen {
     drawBackdrop(gfx, g, 'violet');
     const { x, y, w, h } = CARD;
     const s = g.state;
-    // card body with a light paper texture
     gfx.drawWindow(x, y, w, h);
-    for (let sy = y + 24; sy < y + h - 3; sy += 4) gfx.fillRect(x + 3, sy, w - 6, 1, '#f0eee2');
-    gfx.fillRect(x + 3, y + 3, w - 6, 19, BAND);
-    gfx.fillRect(x + 3, y + 22, w - 6, 1, shade(BAND, 0.7));
-    lightText(gfx, 'TRAINERPASS', x + 9, y + 4);
-    lightText(gfx, `ID-Nr. ${trainerNumber(s.playerName)}`, x + w - 9, y + 4, 'right');
+    gfx.fillRect(x + 3, y + 3, w - 6, 18, PAL.frame);
+    gfx.fillRect(x + 3, y + 11, w - 6, 10, '#15404d');
+    gfx.fillRect(x + 3, y + 21, w - 6, 1, PAL.gold);
+    gfx.drawBitmap(peaks, x + 10, y + 7);
+    lightText(gfx, 'TRAINERPASS', x + 29, y + 4);
+    gfx.drawText(`ID-Nr. ${trainerNumber(s.playerName)}`, x + w - 10, y + 4, {
+      align: 'right', color: '#ffe6ad', shadow: PAL.lightShadow,
+    });
 
     const rows: readonly [string, string][] = [
-      ['NAME', s.playerName],
-      ['GELD', `${s.money} Fr.`],
-      ['LEXIKON', String(s.dexCaught.length)],
-      ['SPIELZEIT', playTime(s)],
+      ['Name', s.playerName],
+      ['Geld', `${s.money} Fr.`],
+      ['Lexikon', String(s.dexCaught.length)],
+      ['Spielzeit', playTime(s)],
     ];
     rows.forEach(([label, value], i) => {
-      const ry = y + 27 + i * 17;
+      const ry = y + 26 + i * 17;
       labelText(gfx, label, x + 12, ry);
-      text(gfx, value, x + 142, ry, 'right');
-      gfx.fillRect(x + 12, ry + 15, 130, 1, shade(PAL.inner, 1.25));
+      text(gfx, value, x + 131, ry, 'right');
+      gfx.fillRect(x + 12, ry + 15, 119, 1, '#e6d8bb');
     });
 
-    // portrait
-    const px = x + w - 78;
-    const py = y + 28;
-    gfx.fillRect(px, py, 68, 66, shade(BAND, 1.75));
-    gfx.strokeRect(px, py, 68, 66, shade(BAND, 1.2));
+    const px = x + 141;
+    const py = y + 27;
+    gfx.fillRect(px + 1, py + 2, 76, 66, '#bfae85');
+    gfx.strokeRect(px, py, 76, 66, PAL.frame);
+    gfx.drawBitmap(alpineView(74, 64, '#ffd696'), px + 1, py + 1);
     const portrait = trainerPortrait('player');
-    gfx.clipped(px + 1, py + 1, 66, 64, () =>
-      gfx.drawBitmap(portrait, px + 34 - Math.floor(portrait.w / 2), py + 65 - portrait.h),
+    gfx.clipped(px + 1, py + 1, 74, 64, () =>
+      gfx.drawBitmap(portrait, px + 38 - Math.floor(portrait.w / 2), py + 65 - portrait.h),
     );
 
-    // badges
-    labelText(gfx, 'ABZEICHEN', x + 12, y + 99);
-    const earned = badgeSlots(s.badges);
-    earned.forEach((has, i) => {
-      const bx = x + 12 + i * 34;
-      const by = y + 117;
-      gfx.fillRect(bx, by, 26, 24, has ? '#fff8e0' : '#e8e6d8');
-      gfx.strokeRect(bx, by, 26, 24, has ? '#c8a050' : '#c0beb0');
-      if (has) gfx.drawBitmap(badgeIcon(i), bx + 5, by + 4);
-      else gfx.drawBitmap(badgeIcon(i), bx + 5, by + 4, { tint: '#d0cec0' });
+    // The dark velvet strip leaves the crest colours readable at a glance.
+    gfx.fillRect(x + 3, y + 100, w - 6, 45, PAL.ink);
+    gfx.fillRect(x + 3, y + 101, w - 6, 1, PAL.gold);
+    gfx.fillRect(x + 3, y + 103, w - 6, 40, '#15404d');
+    lightText(gfx, 'Abzeichen', x + 12, y + 108);
+    gfx.drawText(`${s.badges.length}/4`, x + 12, y + 123, { color: PAL.gold, shadow: PAL.lightShadow });
+    badgeSlots(s.badges).forEach((has, i) => {
+      const bx = x + 82 + i * 36;
+      const by = y + 108;
+      gfx.fillRect(bx + 2, by, 24, 29, PAL.ink);
+      gfx.fillRect(bx, by + 2, 28, 25, PAL.ink);
+      gfx.fillRect(bx + 1, by + 2, 26, 24, has ? '#da8b39' : '#31606c');
+      gfx.fillRect(bx + 2, by + 1, 24, 26, has ? PAL.gold : '#31606c');
+      gfx.fillRect(bx + 3, by + 3, 22, 22, has ? '#fff0ba' : '#102f41');
+      gfx.drawBitmap(badgeIcon(i), bx + 6, by + 6, has ? {} : { tint: '#28505e' });
+      if (has) {
+        const t = Math.floor(g.frame / 8 + i * 7) % 30;
+        if (t < 4) {
+          gfx.fillRect(bx + 21, by + 4, 5, 1, PAL.light);
+          gfx.fillRect(bx + 23, by + 2, 1, 5, PAL.light);
+        }
+      }
     });
-    labelText(gfx, `${s.badges.length}/4`, x + w - 12, y + 121, 'right');
   }
 }
 

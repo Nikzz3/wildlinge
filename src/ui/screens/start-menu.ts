@@ -1,4 +1,6 @@
 /** START menu on the right side with a help line at the bottom. Remembers the cursor between openings. */
+import { bagIcon, icon } from '../../art';
+import { type Bitmap, bitmapFromRows } from '../../core/bitmap';
 import type { GameContext, Gfx } from '../../core/contracts';
 import { Menu } from '../../engine/ui';
 import { runBag } from './bag';
@@ -21,7 +23,67 @@ const HELP: Record<Entry, string> = {
   close: 'Dieses Menü schließen.',
 };
 
-const MENU_W = 92;
+const mark = (art: string) => bitmapFromRows(art.trim().split('\n'), {
+  '#': '#12293d', c: '#467883', t: '#68c9be', w: '#fff9da', r: '#e65537', s: '#9c352a', g: '#ffb534',
+});
+
+const MARKS: Record<Entry, Bitmap> = {
+  dex: mark(`
+..#########.
+.#wwwwwwww#.
+.##########.
+.#s#rrrrrr#.
+.#r#rwwwrr#.
+.#r#rgggrr#.
+.#r#rrrrrr#.
+.#s#rrrrrr#.
+.#s#ssssss#.
+.##########.
+..#wwwwwww#.
+...########.`),
+  party: icon('crystal_throw'),
+  bag: bagIcon,
+  card: mark(`
+............
+............
+.##########.
+#gggggggggg#
+#wwwwwwwwww#
+#ww##wwcccw#
+#ww##wwwwww#
+#w#tt#wcccw#
+#w#cc#wwwww#
+.##########.
+............
+............`),
+  save: icon('save'),
+  options: mark(`
+....####....
+..#.#ww#.#..
+.#w##tt##w#.
+.#wttttttc#.
+..#tt##tc#..
+##tt#ww#tc##
+#wtc#ww#tcc#
+##ctt##tcc##
+..#ctttcc#..
+.#tcctccct#.
+..###cc###..
+....####....`),
+  close: mark(`
+............
+....#.......
+...##.......
+..#t#.......
+.#wt######..
+#wtttttttt#.
+.#tc####ct#.
+..#c#...#t#.
+...##...#c#.
+....#..#c#..
+......##....
+............`),
+};
 
 let remembered: Entry = 'dex';
 
@@ -30,6 +92,7 @@ class StartMenuScreen extends Screen {
   override readonly overlay = true;
   private readonly entries: Entry[];
   private readonly menu: Menu;
+  private readonly marks: Bitmap[];
 
   constructor(
     g: GameContext,
@@ -41,10 +104,12 @@ class StartMenuScreen extends Screen {
       (e) => hasParty || (e !== 'dex' && e !== 'party'),
     );
     const labels = this.entries.map((e) => label(g, e));
+    this.marks = this.entries.map((e) => MARKS[e]);
+    const width = Menu.autoWidth(labels) + 15;
     this.menu = new Menu(labels, {
-      x: W - MENU_W - 2,
+      x: W - width - 3,
       y: 2,
-      width: MENU_W,
+      width,
       initial: Math.max(0, this.entries.indexOf(remembered)),
       cancel: -1,
     });
@@ -87,7 +152,8 @@ class StartMenuScreen extends Screen {
   render(gfx: Gfx): void {
     // sub-flows (save dialog, full-screen menus) draw on their own; the menu would only clutter overlays
     if (this.isBusy) return;
-    this.menu.render(gfx);
+    gfx.overlay('#071b31', 0.25);
+    this.menu.render(gfx, this.marks);
     promptBox(gfx, HELP[this.entries[this.menu.index] ?? 'close'], 128, 30);
   }
 }

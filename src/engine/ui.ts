@@ -1,5 +1,6 @@
 /** Reusable UI components (TextBox, Menu) and the g.ui modal helpers built on them. */
 import { icon } from '../art';
+import type { Bitmap } from '../core/bitmap';
 import type { GameContext, Gfx, MenuOpts, MessageOpts, Scene, UiApi } from '../core/contracts';
 import { fmt } from '../state';
 import { COLORS } from './gfx';
@@ -127,10 +128,18 @@ export class TextBox {
     if (waiting) {
       const bob = Math.floor(g.frame / 16) % 2;
       gfx.drawBitmap(icon('arrow_down'), this.x + this.w - this.padX - 6, this.y + this.h - 14 + bob, {
-        tint: this.style === 'light' ? '#e05838' : '#f8f8f8',
+        tint: this.style === 'light' ? '#b74724' : COLORS.gold,
       });
     }
   }
+}
+
+/** A sunlit strip behind the current choice. Its contrast survives grayscale rendering. */
+export function drawRowHighlight(gfx: Gfx, x: number, y: number, w: number, h = 14): void {
+  gfx.fillRect(x + 1, y, w - 2, h, '#e6a34c');
+  gfx.fillRect(x, y + 1, w, h - 2, '#ffda89');
+  gfx.fillRect(x + 1, y, w - 2, 1, '#ffeaab');
+  gfx.fillRect(x + 1, y + h - 3, w - 2, 2, COLORS.gold);
 }
 
 export interface MenuConfig {
@@ -195,12 +204,15 @@ export class Menu {
     return null;
   }
 
-  render(gfx: Gfx): void {
+  render(gfx: Gfx, icons?: readonly Bitmap[]): void {
     gfx.drawWindow(this.x, this.y, this.w, this.h);
     this.options.forEach((opt, i) => {
       const rowY = this.y + 5 + i * LINE_HEIGHT;
       const disabled = this.cfg.disabled?.[i];
-      gfx.drawText(opt, this.x + 18, rowY, disabled ? { color: '#a0a098' } : {});
+      if (i === this.index) drawRowHighlight(gfx, this.x + 3, rowY, this.w - 6, LINE_HEIGHT);
+      const mark = icons?.[i];
+      if (mark) gfx.drawBitmap(mark, this.x + 17, rowY + 2);
+      gfx.drawText(opt, this.x + (mark ? 33 : 18), rowY, disabled ? { color: '#797264', shadow: null } : {});
       if (i === this.index) gfx.drawBitmap(icon('cursor'), this.x + 7, rowY + 4);
     });
   }

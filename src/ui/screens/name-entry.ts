@@ -1,6 +1,6 @@
 /** On-screen keyboard for naming the player, the rival and creatures. */
 import type { GameContext, Gfx } from '../../core/contracts';
-import { drawBackdrop, drawHeader, mutedText, PAL, Screen, shade, text, W } from './common';
+import { drawBackdrop, drawHeader, mutedText, PAL, Screen, text, W } from './common';
 import { finalName, KEY_COLS, KEY_PAGES, keyAt } from './logic';
 
 export interface NameEntryOpts {
@@ -142,8 +142,9 @@ class NameEntryScreen extends Screen {
       for (let c = 0; c < KEY_COLS; c++) {
         const cx = gridX + c * CELL_W;
         const cy = y + 5 + r * CELL_H;
-        if (r === this.row && c === this.col) drawKeyHighlight(gfx, cx + 2, cy, CELL_W - 4, CELL_H - 1);
+        const selected = r === this.row && c === this.col;
         const ch = keyAt(this.page, r, c);
+        if (ch || selected) drawKey(gfx, cx + 1, cy, CELL_W - 2, selected);
         if (ch) text(gfx, ch, cx + CELL_W / 2, cy, 'center');
       }
     const by = y + 5 + GRID_ROWS * CELL_H + 4;
@@ -152,25 +153,25 @@ class NameEntryScreen extends Screen {
       const cx = bx + i * (BTN_W + BTN_GAP);
       const selected = this.row === CTRL_ROW && this.col === i;
       const current = i === this.page;
-      const fill = selected ? PAL.accent : current ? PAL.frame : PAL.highlight;
-      gfx.fillRect(cx + 1, by, BTN_W - 2, 15, shade(fill, 0.75));
-      gfx.fillRect(cx, by + 1, BTN_W, 13, shade(fill, 0.75));
-      gfx.fillRect(cx + 1, by + 1, BTN_W - 2, 13, fill);
-      const light = selected || current;
-      gfx.drawText(label, cx + BTN_W / 2, by - 1, {
+      drawKey(gfx, cx, by, BTN_W, selected, current);
+      const light = current && !selected;
+      gfx.drawText(label, cx + BTN_W / 2, by, {
         align: 'center',
         color: light ? PAL.light : PAL.ink,
-        shadow: light ? shade(fill, 0.6) : null,
+        shadow: light ? PAL.lightShadow : null,
       });
     });
     mutedText(gfx, 'B Löschen   START Fertig   SELECT Seite', W / 2, by + 17, 'center');
   }
 }
 
-function drawKeyHighlight(gfx: Gfx, x: number, y: number, w: number, h: number): void {
-  gfx.fillRect(x + 1, y, w - 2, h, PAL.accent);
-  gfx.fillRect(x, y + 1, w, h - 2, PAL.accent);
-  gfx.fillRect(x + 1, y + 1, w - 2, h - 2, '#fff0e0');
+function drawKey(gfx: Gfx, x: number, y: number, w: number, selected: boolean, current = false): void {
+  const rim = selected ? '#a94124' : current ? PAL.ink : '#c9b999';
+  const face = selected ? PAL.gold : current ? PAL.frame : '#f5edd9';
+  gfx.fillRect(x + 1, y, w - 2, 16, rim);
+  gfx.fillRect(x, y + 1, w, 14, rim);
+  gfx.fillRect(x + 1, y + 1, w - 2, 13, face);
+  gfx.fillRect(x + 2, y + 1, w - 4, 1, current && !selected ? PAL.inner : PAL.light);
 }
 
 export function runNameEntry(g: GameContext, opts: NameEntryOpts): Promise<string> {
