@@ -64,21 +64,28 @@ function withAlpha(color: string, alpha: number): string {
   return color.slice(0, 7) + a.toString(16).padStart(2, '0');
 }
 
-const shadows = new WeakMap<Bitmap, Bitmap>();
+interface CastShadow {
+  bitmap: Bitmap;
+  /** Distance from the sprite's bottom to its first opaque row. */
+  height: number;
+}
+
+const shadows = new WeakMap<Bitmap, CastShadow>();
 
 /** Flatten the silhouette onto the ground in the direction of the afternoon sun. */
-function castShadow(sprite: Bitmap): Bitmap {
+function castShadow(sprite: Bitmap): CastShadow {
   const cached = shadows.get(sprite);
   if (cached) return cached;
-  const shadow = createBitmap(sprite.w + 20, 9);
+  const shadow = { bitmap: createBitmap(sprite.w + 20, 9), height: 0 };
   for (let y = 0; y < sprite.h; y++) {
     for (let x = 0; x < sprite.w; x++) {
       if (!sprite.data[(y * sprite.w + x) * 4 + 3]) continue;
       const height = sprite.h - y;
+      shadow.height = Math.max(shadow.height, height);
       const u = x + Math.round(height * 0.28);
       const v = Math.round(height * 0.1);
-      setPixel(shadow, u, v, [10, 18, 55, 116 - height]);
-      setPixel(shadow, u, v + 1, [10, 18, 55, 80 - height]);
+      setPixel(shadow.bitmap, u, v, [10, 18, 55, 116 - height]);
+      setPixel(shadow.bitmap, u, v + 1, [10, 18, 55, 80 - height]);
     }
   }
   shadows.set(sprite, shadow);
@@ -363,7 +370,7 @@ export class BattleScene implements Scene {
     const t = this.trainers[side];
     if (t?.visible) {
       const x = a.x - t.bitmap.w / 2 + dx + t.dx;
-      gfx.drawBitmap(castShadow(t.bitmap), x, shadowY);
+      gfx.drawBitmap(castShadow(t.bitmap).bitmap, x, shadowY);
       gfx.drawBitmap(t.bitmap, x, a.y - t.bitmap.h);
     }
     const m = this.mons[side];
@@ -375,7 +382,11 @@ export class BattleScene implements Scene {
     const x = a.x - w / 2 + dx + m.dx;
     const y = a.y - h + m.dy + m.sink;
     const ground = side === 'enemy' ? a.y + 2 + Math.max(0, m.dy) : BOX_Y;
-    gfx.drawBitmap(castShadow(sprite), x, shadowY, { scale: m.scale, alpha: m.alpha });
+    const shadow = castShadow(sprite);
+    // Fade to zero when the last visible row sinks past this side's clip line.
+    const depth = Math.max(1, shadow.height + ground - a.y);
+    const shadowAlpha = m.alpha * Math.max(0, 1 - Math.round(m.sink) / depth);
+    gfx.drawBitmap(shadow.bitmap, x, shadowY, { scale: m.scale, alpha: shadowAlpha });
     gfx.clipped(0, 0, 240, ground, () => {
       const idle = this.anims && m.scale === 1 && !m.tint && !m.sink && !m.dx && !m.dy;
       const breath = Math.sin(this.g.frame / (side === 'enemy' ? 18 : 21));
