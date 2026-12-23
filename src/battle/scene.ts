@@ -7,7 +7,7 @@ import { creatureSprite, crystalThrowIcon, playerBackPortrait, trainerPortrait }
 import { type Bitmap, createBitmap, setPixel } from '../core/bitmap';
 import type { BattleSetup, GameContext, Gfx, Scene, Side, Surface } from '../core/contracts';
 import { createRng, type Rng } from '../core/rng';
-import type { Creature, MoveSlot } from '../core/types';
+import type { Creature, MoveSlot, TypeId } from '../core/types';
 import { displayName, expProgress, maxHp } from '../creature';
 import { getSpecies } from '../data';
 import { TextBox } from '../engine/ui';
@@ -95,10 +95,10 @@ function castShadow(sprite: Bitmap): CastShadow {
 
 /** Fire, spark and light Wildlinge glow a little from within. */
 function emberOf(species: string): { color: string; glow: number } | null {
-  const { types } = getSpecies(species);
-  if (types.includes('fire' as never)) return { color: '#ff8a3c', glow: 0.45 };
-  if (types.includes('light' as never)) return { color: '#ffe9a0', glow: 0.4 };
-  return types.includes('spark' as never) ? { color: '#ffe060', glow: 0.4 } : null;
+  const types: readonly TypeId[] = getSpecies(species).types;
+  if (types.includes('fire')) return { color: '#ff8a3c', glow: 0.45 };
+  if (types.includes('light')) return { color: '#ffe9a0', glow: 0.4 };
+  return types.includes('spark') ? { color: '#ffe060', glow: 0.4 } : null;
 }
 
 const AIRBORNE = new Set(['foehngeier', 'sturmdohle', 'laervli', 'firngeist', 'wyssli', 'edelwyss', 'lindglut']);

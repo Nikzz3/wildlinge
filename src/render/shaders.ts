@@ -47,19 +47,21 @@ uniform float uIndoor;
 
 vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
 float noise(vec2 q) { return texture(uNoise, q / 64.).r; }
+/** Turned against the pixel grid, so soft shapes do not line up with it. */
+float drift(vec2 q) { return noise(mat2(.8, .6, -.6, .8) * q); }
 
 /** Share of sunlight that clouds and leaves let through at a ground position. */
 float skyOpening(vec2 q) {
   vec2 m = q + uCam;
   float open = 1.;
   if (uClouds > 0.) {
-    float c = noise(m * .11 + vec2(-uTime * .55, uTime * .12)) * .65 + noise(m * .27 + vec2(-uTime * .8, 7.)) * .35;
+    float c = drift(m * .11 + vec2(-uTime * .55, uTime * .12)) * .65 + drift(m * .27 + vec2(-uTime * .8, 7.)) * .35;
     open *= 1. - uClouds * .62 * smoothstep(.46, .66, c);
   }
   if (uDapple > 0.) {
     vec2 sway = vec2(sin(uTime * .7 + m.y * .03), cos(uTime * .5 + m.x * .03)) * .8;
-    float leaves = noise((m + sway) * .62) * .55 + noise((m - sway) * 1.35 + 9.) * .25 + noise(m * .17) * .35;
-    open *= mix(1., smoothstep(.52, .66, leaves), uDapple);
+    float leaves = drift((m + sway) * .5) * .5 + noise(mat2(.6, -.8, .8, .6) * (m - sway) * 1.15 + 9.) * .32 + drift(m * .15 + 31.) * .33;
+    open *= mix(1., smoothstep(.5, .66, leaves), uDapple);
   }
   return open;
 }
@@ -253,7 +255,13 @@ out vec4 oHaze;
 float airLight(vec3 A) {
   vec2 q = clamp(A.xy + uSlope * A.z, vec2(0.), SIZE - .5);
   float caster = texelFetch(uShadow, ivec2(q * 2.), 0).r;
-  return step(min(.984, (A.y + 47.) / 256.), caster) * skyOpening(q);
+  float open = step(min(.984, (A.y + 47.) / 256.), caster);
+  if (uDapple <= 0.) return open * skyOpening(q);
+  // between the trunks only the wide gaps of the canopy count: seen from above they stretch into shafts
+  vec2 along = normalize(uSlope + vec2(0., 1.));
+  vec2 m = q + uCam;
+  float gap = noise(vec2(dot(m, vec2(along.y, -along.x)) * .3 + uTime * .12, dot(m, along) * .035));
+  return open * smoothstep(.5, .74, gap) * 1.6;
 }
 
 void main() {
@@ -358,7 +366,8 @@ void main() {
   if (dot(v, v) < .1) { oGlow = vec4(0.); return; }
   vec4 sum = vec4(0.);
   for (int i = 0; i < 16; i++) {
-    vec2 q = p - v * (float(i) / 15. * 2.1 - .3);
+    // light left behind: a point glows if the effect was here a moment ago
+    vec2 q = p + v * (float(i) / 15. * 2.1 - .3);
     sum += texture(uEffect, q / vec2(240., 160.)) * (1. - float(i) / 20.);
   }
   oGlow = sum / 9.6;
@@ -453,9 +462,8 @@ vec4 mirror(vec2 p, vec2 bend) {
     if (O.z + .8 >= s * .5 && O.y <= p.y + 1.) {
       vec3 c = toLinear(texelFetch(uAlbedo, g, 0).rgb);
       vec3 l = ambient(vec3(0., .8, .6)) + uSunColor * .7;
-      if (m == MAT_GLASS) l += uGlass * 2.;
       l += texelFetch(uData, g, 0).g * 8.;
-      return vec4(c * l, smoothstep(float(uMirror) * 2., float(uMirror), s));
+      return vec4(c * l + (m == MAT_GLASS ? uGlass * .45 : vec3(0.)), smoothstep(float(uMirror) * 2., float(uMirror), s));
     }
   }
   return vec4(0.);

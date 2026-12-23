@@ -18,7 +18,7 @@ export async function run(h) {
   const lit = await h.run('return g.game.gfx.lit');
   if (!lit) throw new Error('the lit renderer did not start');
 
-  const flatColors = await h.run(`${PIXELS}
+  const shown = await h.run(`${PIXELS}
     g.newGame({ starter: 'zuendli', level: 24 });
     const seen = [];
     for (const [map, x, y] of [['moosbach', 11, 12], ['fluesterwald', 11, 16], ['seewil', 15, 8], ['glimmerhoehle_1', 11, 12], ['funkenstadt', 14, 9], ['frostalp', 7, 18], ['gipfelhorn', 10, 6], ['player_house', 4, 4], ['seewil_hall', 5, 6]]) {
@@ -29,7 +29,7 @@ export async function run(h) {
     }
     return seen;
   `);
-  const dark = flatColors.filter((s) => s.bright < 40);
+  const dark = shown.filter((s) => s.bright < 40);
   if (dark.length) throw new Error(`black pictures: ${JSON.stringify(dark)}`);
 
   // a window over the lit world keeps its exact colours

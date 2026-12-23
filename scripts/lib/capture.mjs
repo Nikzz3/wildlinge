@@ -23,14 +23,13 @@ export async function openGame({ dist = 'dist', query = 'manual=1', width = 1920
   await page.waitForFunction(() => !!window.__game);
   const run = (code) => page.evaluate(`(async () => { const g = window.__game; ${code} })()`);
   const shot = async (path) => {
-    // two frames: the compositor shows the second one for certain
-    await page.evaluate(() => new Promise((done) => {
-      window.__game.game.render();
-      requestAnimationFrame(() => {
+    // the same moment drawn a few times: haze gathers over several frames, and the compositor shows the last for certain
+    await page.evaluate(async () => {
+      for (let i = 0; i < 24; i++) {
         window.__game.game.render();
-        requestAnimationFrame(done);
-      });
-    }));
+        await new Promise(requestAnimationFrame);
+      }
+    });
     return page.screenshot({ path });
   };
   return { browser, page, run, shot, close: () => browser.close() };
@@ -118,8 +117,19 @@ export const PLACES = {
   intro: `void g.scenes.runIntro(g.game); await g.advance(200); for (let i = 0; i < 6; i++) await g.tap('a'); await g.advance(60);`,
 };
 
+/**
+ * The film: pieces of real play, cut together. `start` sets up the place, `keys` presses ('+') and releases ('-')
+ * buttons at a frame of the piece.
+ */
+export const FILM = [
+  { name: 'lake', start: `await place('seewil', 13, 11, 'down', 40);`, frames: 200, keys: { 4: '+b +down', 34: '-down +right', 98: '-right', 130: '+left', 170: '-left -b' } },
+  { name: 'cave', start: `await place('glimmerhoehle_1', 8, 10, 'right', 40);`, frames: 170, keys: { 4: '+right', 40: '-right +down', 84: '-down +right', 150: '-right' } },
+  { name: 'dusk', start: `await place('funkenstadt', 9, 9, 'right', 40);`, frames: 130, keys: { 4: '+b +right', 100: '-right -b' } },
+  { name: 'battle', start: `await fight('grass', 'bernhardin'); Object.assign(g.state.party[0].moves[0], { id: 'fackelzug', pp: 20 });`, frames: 340, keys: { 20: '+a', 22: '-a', 50: '+a', 52: '-a' } },
+];
+
 export async function goTo(game, name) {
-  const code = PLACES[name];
+  const code = PLACES[name] ?? FILM.find((p) => p.name === name)?.start;
   if (!code) throw new Error(`unknown place "${name}": ${Object.keys(PLACES).join(', ')}`);
   await game.run(HELPERS + code);
 }

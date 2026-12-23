@@ -84,6 +84,12 @@ veröffentlicht sie. Die Website liegt in `website/`; der Browser-Build des Spie
 - Mit `npx tsx scripts/render-cover.ts` lassen sich Titelbild, Abzeichen und Lexikonbilder aus der Spielgrafik neu erzeugen.
 - Für die Vorschau mit Musik und Spiel `npm run site` ausführen und `_site/index.html` öffnen.
 
+## Grafik
+
+Die Pixelgrafik wird mit WebGL 2 beleuchtet: Schatten, Spiegelungen, Dunst und Glühen entstehen in
+Bildschirmauflösung, Figuren, Texte und Menüs bleiben pixelgenau. Ohne WebGL 2 oder ohne Grafikkarte
+erscheint automatisch die flache Darstellung; `?gfx=flat` in der Adresse erzwingt sie im Browser.
+
 ## Spielstand
 
 Gespeichert wird über *START → SPEICHERN*. Zusätzlich speichert das Spiel alle zwei Minuten Spielzeit
@@ -121,6 +127,10 @@ npx tsx scripts/balance-ch1.ts # Balance-Simulation von Kapitel 1 für alle drei
 npx tsx scripts/balance-ch4.ts # … bis Kapitel 4 (balance-ch2.ts, balance-ch3.ts entsprechend)
 npx tsx scripts/balance-at.ts boss_eisner 37   # ein einzelner Kampf auf festem Level
 npx tsx scripts/render-map.ts pfad_3 gipfelhorn   # Karten als PNG nach out/maps/
+node scripts/render-capture.mjs survey out/bilder        # jeder Ort, Kampf und Bildschirm als PNG (echte Grafikkarte, Linux)
+node scripts/render-capture.mjs film out/film.mp4        # 14 Sekunden Spiel als Video (braucht ffmpeg)
+node scripts/render-bench.mjs neu=dist?gfx=0 flach=dist?gfx=flat   # Bildzeiten auf der echten Grafikkarte
+E2E_GFX=0 node scripts/e2e.mjs                           # alle Szenarien mit Licht (sonst zeichnet CI ohne)
 node scripts/electron-smoke.mjs [pfad/zur/app]   # Electron-Rauchtest
 ```
 

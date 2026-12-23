@@ -64,8 +64,8 @@ export const MOODS = {
   noon: { ...DAY, sun: { dir: [-0.42, -0.4, 1], color: '#fff6dd' }, clouds: 0.6 },
   gold: { ...DAY, zenith: '#6f92d8', horizon: '#ffdcae', sun: { dir: [-0.95, -0.46, 0.72], color: '#ffd28a' }, haze: { color: '#ffdca8', density: 0.0015, height: 28 }, shafts: 1.2 },
   forest: {
-    ...DAY, zenith: '#5c8c96', horizon: '#98bcac', bounce: '#54705c', sun: { dir: [-0.55, -0.5, 0.95], color: '#fff0ae' }, sunlit: 1.16, shade: 0.33,
-    haze: { color: '#8fc4a0', density: 0.0017, height: 38 }, shafts: 2.4, clouds: 0.2, dapple: 1, bloom: 0.7, vignette: 0.55,
+    ...DAY, zenith: '#4a90b0', horizon: '#8cc4b8', bounce: '#3c7058', sun: { dir: [-0.55, -0.5, 0.95], color: '#fff0ae' }, sunlit: 1.12, shade: 0.36,
+    haze: { color: '#7cc0a8', density: 0.0019, height: 44 }, shafts: 3.6, clouds: 0.2, dapple: 1, bloom: 0.7, vignette: 0.55, saturation: 1.12,
   },
   dusk: {
     ...DAY, zenith: '#4c62ac', horizon: '#98a0cc', bounce: '#565c78', sun: { dir: [-1, -0.4, 0.62], color: '#ffc49c' }, sunlit: 0.7, shade: 0.32,
