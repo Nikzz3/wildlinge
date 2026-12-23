@@ -38,7 +38,7 @@ export interface Mood {
 const DAY: Mood = {
   zenith: '#4c8ae0', horizon: '#c4dcff', bounce: '#7a9068',
   sun: { dir: [-0.62, -0.5, 1.1], color: '#ffeec4' }, sunlit: 1.08, shade: 0.4,
-  haze: { color: '#cfe2ff', density: 0.0009, height: 30 }, shafts: 0.8, clouds: 0.75, dapple: 0,
+  haze: { color: '#cfe2ff', density: 0.0011, height: 34 }, shafts: 2.6, clouds: 0.75, dapple: 0,
   window: '#bfe4ff', lamps: 0.15, bloom: 0.55, vignette: 0.24, saturation: 1.04, tint: '#ffffff',
 };
 const ROOM: Mood = {
@@ -46,8 +46,8 @@ const ROOM: Mood = {
   haze: { color: '#ffe8c0', density: 0.0022, height: 40 }, shafts: 1.7, clouds: 0, window: '#fff3cc', lamps: 1.6, vignette: 0.42,
 };
 const CAVE: Mood = {
-  ...DAY, zenith: '#6a6e96', horizon: '#7e8cb4', bounce: '#5c5878', sun: null, sunlit: 0.5, shade: 0.5,
-  haze: { color: '#4c74b8', density: 0.0016, height: 60 }, shafts: 0.6, clouds: 0, bloom: 0.85, vignette: 0.75, saturation: 1.06,
+  ...DAY, zenith: '#7e7a96', horizon: '#8a92ac', bounce: '#6a6478', sun: null, sunlit: 0.58, shade: 0.58,
+  haze: { color: '#4c90b8', density: 0.0016, height: 60 }, shafts: 0.6, clouds: 0, bloom: 0.85, vignette: 0.75, saturation: 1.06,
 };
 const SNOW: Mood = {
   ...DAY, zenith: '#6f9fe6', horizon: '#dfeaff', bounce: '#c4d2f0', sun: { dir: [-0.8, -0.5, 0.8], color: '#ffeccf' }, sunlit: 0.98, shade: 0.42,
@@ -59,17 +59,17 @@ const SUNSET: Mood = {
 };
 
 export const MOODS = {
-  morning: { ...DAY, sun: { dir: [-0.8, -0.5, 1], color: '#ffe2a6' }, haze: { color: '#ffeed0', density: 0.0015, height: 22 }, shafts: 1.1 },
+  morning: { ...DAY, sun: { dir: [-0.8, -0.5, 1], color: '#ffe2a6' }, haze: { color: '#ffeed0', density: 0.0014, height: 30 }, shafts: 2.6 },
   day: DAY,
   noon: { ...DAY, sun: { dir: [-0.42, -0.4, 1], color: '#fff6dd' }, clouds: 0.6 },
-  gold: { ...DAY, zenith: '#6f92d8', horizon: '#ffdcae', sun: { dir: [-0.95, -0.46, 0.72], color: '#ffd28a' }, haze: { color: '#ffdca8', density: 0.0015, height: 28 }, shafts: 1.2 },
+  gold: { ...DAY, zenith: '#6f92d8', horizon: '#ffdcae', sun: { dir: [-0.95, -0.46, 0.72], color: '#ffd28a' }, haze: { color: '#ffdca8', density: 0.0014, height: 32 }, shafts: 2.4 },
   forest: {
     ...DAY, zenith: '#4a90b0', horizon: '#8cc4b8', bounce: '#3c7058', sun: { dir: [-0.55, -0.5, 0.95], color: '#fff0ae' }, sunlit: 1.12, shade: 0.36,
     haze: { color: '#7cc0a8', density: 0.0019, height: 44 }, shafts: 3.6, clouds: 0.2, dapple: 1, bloom: 0.7, vignette: 0.55, saturation: 1.12,
   },
   dusk: {
     ...DAY, zenith: '#4c62ac', horizon: '#98a0cc', bounce: '#565c78', sun: { dir: [-1, -0.4, 0.62], color: '#ffc49c' }, sunlit: 0.7, shade: 0.32,
-    haze: { color: '#8088c0', density: 0.0013, height: 30 }, shafts: 0.9, clouds: 0.35, window: '#ffc45c', lamps: 3.2, bloom: 0.85, vignette: 0.5, saturation: 1.08,
+    haze: { color: '#8088c0', density: 0.0013, height: 30 }, shafts: 1.6, clouds: 0.35, window: '#ffc45c', lamps: 3.2, bloom: 0.85, vignette: 0.5, saturation: 1.08,
   },
   snow: SNOW,
   winterdusk: {

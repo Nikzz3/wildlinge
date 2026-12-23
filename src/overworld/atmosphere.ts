@@ -73,7 +73,7 @@ export function drawWindowLight(gfx: Gfx, x: number, y: number): void {
 
 export function drawCrystalLight(gfx: Gfx, x: number, y: number, clock: number, fire: boolean): void {
   const a = Math.sin(clock / (fire ? 6 : 35));
-  gfx.light({ x: x + 8, y: y + 14, z: fire ? 10 : 6, radius: fire ? 76 : 46, color: fire ? '#ff8a30' : '#3cc8ff', power: (fire ? 0.75 : 1.15) + a * 0.15 });
+  gfx.light({ x: x + 8, y: y + 14, z: fire ? 10 : 6, radius: fire ? 76 : 46, color: fire ? '#ff8a30' : '#38e0f4', power: (fire ? 0.75 : 1.15) + a * 0.15 });
   if (!gfx.lit) gfx.drawBitmap(glow, x - 22, y - 23, { tint: fire ? '#ff9b36' : '#55eaff', alpha: 0.61 + a * 0.14 });
   gfx.surface(SPARK, () => drawSparks(gfx, x, y, clock, fire, a));
 }

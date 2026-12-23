@@ -58,7 +58,7 @@ function drawShape(gfx: Gfx, shape: Shape, x: number, y: number, size: number, c
   x = Math.round(x);
   y = Math.round(y);
   if (shape === 'flame' || shape === 'spark' || shape === 'star' || shape === 'shard') {
-    if (gfx.lit) lamp(gfx, { x, y }, color, 34, 0.32);
+    if (gfx.lit) lamp(gfx, { x, y }, color, 38, 0.5);
     else gfx.drawBitmap(glow, x - 16, y - 16, { tint: color, alpha: 0.64 });
   }
   switch (shape) {

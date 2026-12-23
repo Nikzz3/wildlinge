@@ -256,12 +256,11 @@ float airLight(vec3 A) {
   vec2 q = clamp(A.xy + uSlope * A.z, vec2(0.), SIZE - .5);
   float caster = texelFetch(uShadow, ivec2(q * 2.), 0).r;
   float open = step(min(.984, (A.y + 47.) / 256.), caster);
-  if (uDapple <= 0.) return open * skyOpening(q);
-  // between the trunks only the wide gaps of the canopy count: seen from above they stretch into shafts
+  // only wide gaps between clouds or crowns count: seen from above they stretch into shafts
   vec2 along = normalize(uSlope + vec2(0., 1.));
   vec2 m = q + uCam;
   float gap = noise(vec2(dot(m, vec2(along.y, -along.x)) * .3 + uTime * .12, dot(m, along) * .035));
-  return open * smoothstep(.5, .74, gap) * 1.6;
+  return open * smoothstep(.5, .74, gap) * 1.6 * (uDapple > 0. ? 1. : skyOpening(q));
 }
 
 void main() {
@@ -312,7 +311,7 @@ void main() {
   for (int i = 0; i < uLightCount; i++) {
     vec4 l = uLightPos[i];
     float f = max(0., 1. - distance(p, vec2(l.x, l.y - l.z)) / l.w);
-    glow += uLightColor[i].rgb * f * f * f * (uHaze.x * 14. + .008);
+    glow += uLightColor[i].rgb * f * f * f * (uHaze.x * 14. + (uHorizon < 0. ? .008 : .03));
   }
   oHaze = vec4(glow, through);
 }`;
@@ -559,12 +558,12 @@ void main() {
     if (mat == MAT_WATER) {
       // the bed shows through where you look straight down, the mirrored world where you look across
       vec4 m = mirror(p, bend * vec2(.9, 0.));
-      float grazing = .1 + 1. * pow(1. - nv, 2.);
+      float grazing = .02 + 2.4 * pow(1. - nv, 3.);
       vec3 above = mix(sky(R, .05) * (uSunColor.g > 0. ? .9 : .45), m.rgb, m.a);
       float lines = noise((p + uCam) * vec2(1.3, 1.6) + bend * 26. + uTime) ;
-      color = paint * light * (side ? 1. + .25 * smoothstep(.6, .75, lines) : .86 + .45 * smoothstep(.56, .72, lines) * open);
+      color = paint * light * (side ? 1. + .25 * smoothstep(.6, .75, lines) : .95 + .55 * smoothstep(.55, .72, lines) * open);
       if (side) grazing *= .25;
-      color = mix(color, above, clamp(grazing + m.a * .34, 0., .72));
+      color = mix(color, above, clamp(grazing + m.a * .38, 0., .75));
       color += uSunColor * open * min(shine, 14.) * (side ? .12 : .5);
     } else if (mat == MAT_FLOOR) {
       vec4 m = mirror(p, vec2(noise(p * 3.) - .5, 0.) * .12);

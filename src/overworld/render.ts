@@ -106,9 +106,11 @@ function drawTiles(gfx: Gfx, model: MapModel, camX: number, camY: number, clock:
         }
         const base = ground ? 16 : 14 + Math.floor(hash(tx, ty, 6) * 5);
         trees.push({ image, x: x - 5 + jitter, y: y + base - image.h });
+      } else if (gfx.lit) {
+        // also just outside the screen: shadows and lamplight reach in
+        drawCell(gfx, model, tx, ty, x, y, clock, seed);
       } else if (x > -TILE && x < gfx.width && y > -TILE && y < gfx.height) {
-        if (gfx.lit) drawCell(gfx, model, tx, ty, x, y, clock, seed);
-        else gfx.drawBitmap(animFrame(model.frames(tx, ty), clock, id, seed), x, y);
+        gfx.drawBitmap(animFrame(model.frames(tx, ty), clock, id, seed), x, y);
       }
       if (id === 'wall_window' || id === 'flame' || (id === 'ice_rock' && model.def.kind === 'cave'))
         lights.push({ id, x, y, seed });
@@ -181,7 +183,7 @@ function drawBuildings(gfx: Gfx, model: MapModel, camX: number, camY: number, cl
   for (const b of model.def.buildings ?? []) {
     const sx = b.x * TILE - camX;
     const sy = b.y * TILE - camY;
-    if (sx >= gfx.width || sy > gfx.height + 20 || sx + b.w * TILE + 12 < 0 || sy + b.h * TILE + 10 < 0) continue;
+    if (sx >= gfx.width || sy > gfx.height + 20 || sx + b.w * TILE + 40 < 0 || sy + b.h * TILE + 40 < 0) continue;
     const image = buildingBitmap(b.style, b.w, b.h, b.door.dx, model.base === 'snow');
     if (!gfx.lit) {
       gfx.drawBitmap(image, sx + 10, sy + 8, { tint: '#13233f', alpha: 0.32 });
