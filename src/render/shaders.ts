@@ -13,6 +13,9 @@ export const ATLAS = 2048;
 const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
+/** 1 below lo, 0 above hi. (smoothstep with swapped edges is undefined.) */
+float fade(float lo, float hi, float v) { return 1. - smoothstep(lo, hi, v); }
+vec2 fade(vec2 lo, vec2 hi, vec2 v) { return 1. - smoothstep(lo, hi, v); }
 `;
 
 /** Shared by all passes that look at the scene. */
@@ -62,7 +65,7 @@ float skyOpening(vec2 q) {
     vec2 sway = vec2(sin(uTime * .7 + m.y * .03), cos(uTime * .5 + m.x * .03)) * .8;
     // broad, slow shapes with wide edges: shade from crowns far above, not a pattern on the ground
     float leaves = drift((m + sway) * .24) * .62 + noise(mat2(.6, -.8, .8, .6) * (m - sway) * .6 + 9.) * .2 + drift(m * .1 + 31.) * .3;
-    open *= 1. - uDapple * .6 * smoothstep(.68, .42, leaves);
+    open *= 1. - uDapple * .6 * fade(.42, .68, leaves);
   }
   return open;
 }
@@ -76,9 +79,9 @@ float windowBeam(vec3 P, float blur) {
     float x = P.x - t * .5 - uWindows[i].x;
     float z = P.z + t * .4;
     float s = blur + t * .02;
-    vec2 e = smoothstep(vec2(4.4 + s, 4.6 + s), vec2(4.4 - s, 4.6 - s), abs(vec2(x, z - 9.2)));
+    vec2 e = fade(vec2(4.4 - s, 4.6 - s), vec2(4.4 + s, 4.6 + s), abs(vec2(x, z - 9.2)));
     vec2 bars = smoothstep(vec2(.35 - s * .3), vec2(.55 + s), abs(vec2(x, z - 9.2)));
-    sum += e.x * e.y * bars.x * bars.y * smoothstep(74., 20., t);
+    sum += e.x * e.y * bars.x * bars.y * fade(20., 74., t);
   }
   return sum;
 }
@@ -174,11 +177,11 @@ void main() {
   float solid = step(.5, c.a);
   vec4 s = texelFetch(uSurf, t, 0);
   bool baked = vSurface.x < 0.;
-  float packed = baked ? s.b : vSurface.x / 255.;
-  bool all = int(packed * 255. + .5) / 16 == ${MAT.glow};
+  float material = baked ? s.b : vSurface.x / 255.;
+  bool all = int(material * 255. + .5) / 16 == ${MAT.glow};
   float line = vSurface.z > -900. ? (vSurface.z + 48.) / 256. : 0.;
   oNormal = vec4(baked ? s.rg : vec2(128. / 255.), vSurface.w / 127.5, 1.) * solid;
-  oData = vec4(packed, min(1., (all ? 1. : s.a) * vSurface.y / 4.), line, 1.) * solid;
+  oData = vec4(material, min(1., (all ? 1. : s.a) * vSurface.y / 4.), line, 1.) * solid;
 }`;
 
 const EFFECT_FS = `${SPRITE_HEAD}
@@ -305,7 +308,7 @@ void main() {
     }
     if (uIndoor > 0.) {
       float u = p.x + .51 * p.y + 17.;
-      float beam = smoothstep(9., 2., abs(mod(u, 62.) - 6.5)) * smoothstep(118., 20., p.y);
+      float beam = fade(2., 9., abs(mod(u, 62.) - 6.5)) * fade(20., 118., p.y);
       glow += uSunColor * beam * uShafts * .05 * (.5 + noise(vec2(u, p.y * .4 + uTime * 2.) * .5));
     }
   }
@@ -473,7 +476,7 @@ vec4 mirror(vec2 p, vec2 bend, float soft) {
       c /= max(n, 1.);
       vec3 l = ambient(vec3(0., .8, .6)) + uSunColor * .7;
       l += texelFetch(uData, g, 0).g * 2.5;
-      return vec4(c * l + (m == MAT_GLASS ? uGlass * .45 : vec3(0.)), smoothstep(float(uMirror) * 2., float(uMirror), s));
+      return vec4(c * l + (m == MAT_GLASS ? uGlass * .45 : vec3(0.)), fade(float(uMirror), float(uMirror) * 2., s));
     }
   }
   return vec4(0.);
@@ -485,9 +488,9 @@ void main() {
   vec4 n4 = texelFetch(uNormal, g, 0);
   vec4 d4 = texelFetch(uData, g, 0);
   vec3 paint = toLinear(texelFetch(uAlbedo, g, 0).rgb);
-  int packed = int(d4.r * 255. + .5);
-  int mat = packed >> 4;
-  float rough = float(packed & 15) / 15.;
+  int material = int(d4.r * 255. + .5);
+  int mat = material >> 4;
+  float rough = float(material & 15) / 15.;
   float glow = d4.g * 4.;
   bool upright = mat >= MAT_OBJECT;
   bool side = uHorizon >= 0.;

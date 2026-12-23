@@ -69,6 +69,7 @@ if (mode === 'film') {
   }
   await game.close();
   ffmpeg.stdin.end();
-  await once(ffmpeg, 'close');
+  const [code] = await once(ffmpeg, 'close');
+  if (code !== 0) throw new Error(`ffmpeg ended with code ${code}`);
   console.log(`${count} frames → ${out}`);
 }

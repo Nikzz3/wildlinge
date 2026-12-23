@@ -78,6 +78,7 @@ export const PLACES = {
   seewil: `await place('seewil', 15, 8);`,
   seewil_pier: `await place('seewil', 20, 15);`,
   pfad3: `await place('pfad_3', 12, 26, 'right');`,
+  ausruf: `await place('fluesterwald', 11, 16); g.game.stack[0].player.emote = { kind: 'exclaim', frames: 400 }; await g.advance(5);`,
   hoehle: `await place('glimmerhoehle_1', 11, 12, 'up');`,
   hoehle2: `await place('glimmerhoehle_2', 6, 9);`,
   funkenstadt: `await place('funkenstadt', 14, 9);`,

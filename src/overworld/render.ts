@@ -54,9 +54,11 @@ export function drawOverworld(gfx: Gfx, ow: OverworldScene, clock: number): void
     drawTiles(gfx, ow.model, camX, camY, clock);
     drawBuildings(gfx, ow.model, camX, camY, clock, mood);
     drawCharacters(gfx, ow, camX, camY, clock);
+    if (!gfx.lit) drawEmotes(gfx, ow, camX, camY);
     drawAtmosphere(gfx, ow.model, camX, camY, clock);
   });
-  drawEmotes(gfx, ow, camX, camY);
+  // speech signs above heads stay clear of light and haze
+  if (gfx.lit) drawEmotes(gfx, ow, camX, camY);
   drawBanner(gfx, ow.banner, clock);
 }
 
