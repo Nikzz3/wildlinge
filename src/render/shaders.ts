@@ -447,7 +447,7 @@ vec2 ripples(vec2 m) {
 }
 
 /** What stands on the far side of a level surface, mirrored in it. a = how much of it is there. */
-vec4 mirror(vec2 p, vec2 bend) {
+vec4 mirror(vec2 p, vec2 bend, float soft) {
   for (int i = 1; i <= uMirror; i++) {
     float s = float(i) * 2. - 1.;
     vec2 q = p + vec2(bend.x * min(s, 16.), -s);
@@ -459,9 +459,19 @@ vec4 mirror(vec2 p, vec2 bend) {
     vec3 O = placeOf(g, unused);
     // the mirrored ray is s/2 high after s/2 px of ground
     if (O.z + .8 >= s * .5 && O.y <= p.y + 1.) {
-      vec3 c = toLinear(texelFetch(uAlbedo, g, 0).rgb);
+      // the image softens with its distance from the bank: average what stands around the hit
+      vec3 c = vec3(0.);
+      float n = 0.;
+      float r = soft * (.7 + s * .05);
+      for (int k = 0; k < 9; k++) {
+        ivec2 t = clamp(ivec2(q + vec2(k % 3 - 1, k / 3 - 1) * r), ivec2(0), ivec2(239, 159));
+        if (int(texelFetch(uData, t, 0).r * 255. + .5) >> 4 < MAT_OBJECT) continue;
+        c += toLinear(texelFetch(uAlbedo, t, 0).rgb);
+        n += 1.;
+      }
+      c /= max(n, 1.);
       vec3 l = ambient(vec3(0., .8, .6)) + uSunColor * .7;
-      l += texelFetch(uData, g, 0).g * 8.;
+      l += texelFetch(uData, g, 0).g * 2.5;
       return vec4(c * l + (m == MAT_GLASS ? uGlass * .45 : vec3(0.)), smoothstep(float(uMirror) * 2., float(uMirror), s));
     }
   }
@@ -480,6 +490,7 @@ void main() {
   float glow = d4.g * 4.;
   bool upright = mat >= MAT_OBJECT;
   bool side = uHorizon >= 0.;
+  bool figure = side && upright; // the Wildlinge and people of a battle or story scene
 
   vec3 color;
   if (mat == MAT_PAINTED || mat == MAT_GLOW) {
@@ -520,7 +531,7 @@ void main() {
     vec3 plain = upright ? vec3(0., .9024, .4309) : vec3(0., 0., 1.);
     float facing = max(0., dot(N, S)) / max(.2, dot(plain, S));
     if (mat == MAT_FOLIAGE) facing = mix(facing, 1., .25);
-    facing = mix(1., min(facing, 1.9), upright ? .72 : .9);
+    facing = mix(1., min(facing, 1.9), !upright ? .9 : side ? .42 : .72);
     float shade = sunShadow(P, upright);
     float open = side ? shade : uIndoor > 0. ? min(1.3, windowBeam(P, .16)) : shade * skyOpening(P.xy + uSlope * P.z);
     vec3 sun = uSunColor * open;
@@ -532,7 +543,7 @@ void main() {
     // leaves let the low sun through
     if (mat == MAT_FOLIAGE) light += sun * vec3(.5, .62, .12) * .22 * max(0., N.x * uSunDir.x + .3);
 
-    light *= uGain;
+    light *= uGain * (figure ? 1.07 : 1.);
     float shine = 0.;
     vec3 gleam = vec3(0.);
     if (rough < .75 && uSunColor.g > 0.) shine = specular(N, V, uIndoor > 0. ? normalize(vec3(-.3, -.8, .7)) : (mat == MAT_WATER || mat == MAT_FLOOR) ? normalize(vec3(uSunDir.xy * .55, uSunDir.z)) : S, rough);
@@ -557,7 +568,9 @@ void main() {
     color = paint * light * (mat == MAT_METAL ? .8 : 1.);
     if (mat == MAT_WATER) {
       // the bed shows through where you look straight down, the mirrored world where you look across
-      vec4 m = mirror(p, bend * vec2(.9, 0.));
+      // the mirror image lies on the game's pixel grid, like all art; only its waver is new
+      vec2 cell = vec2(g) + .5;
+      vec4 m = mirror(cell, vec2(ripples(cell + uCam).x * .4, 0.), 1.4);
       float grazing = .02 + 2.4 * pow(1. - nv, 3.);
       vec3 above = mix(sky(R, .05) * (uSunColor.g > 0. ? .9 : .45), m.rgb, m.a);
       float lines = noise((p + uCam) * vec2(1.3, 1.6) + bend * 26. + uTime) ;
@@ -566,12 +579,12 @@ void main() {
       color = mix(color, above, clamp(grazing + m.a * .38, 0., .75));
       color += uSunColor * open * min(shine, 14.) * (side ? .12 : .5);
     } else if (mat == MAT_FLOOR) {
-      vec4 m = mirror(p, vec2(noise(p * 3.) - .5, 0.) * .12);
+      vec4 m = mirror(vec2(g) + .5, vec2(0.), 1.);
       float polish = .16 + .3 * pow(1. - nv, 3.);
       color = mix(color, mix(sky(R, rough), m.rgb, m.a), polish * mix(side ? .08 : .35, 1., m.a) * ao);
       color += (uSunColor * open * shine + gleam) * .25;
     } else {
-      color += sky(R, rough) * (f0 * share.x + share.y) * damp * (mat == MAT_CRYSTAL ? .7 : mat == MAT_GLASS || mat == MAT_METAL ? 1.5 : .5);
+      color += sky(R, rough) * (f0 * share.x + share.y) * damp * (figure ? .15 : 1.) * (mat == MAT_CRYSTAL ? .7 : mat == MAT_GLASS || mat == MAT_METAL ? 1.5 : .5);
       color += (sun * shine + gleam) * f0 * 2.2;
       if (mat == MAT_CRYSTAL) color += paint * (glow * (.3 + .7 * smoothstep(.1, .9, P.z / 12.)) + pow(1. - nv, 3.) * .3);
       else if (mat == MAT_GLASS) color += toLinear(vec3(.95, .9, .8)) * uGlass * (.35 + dot(paint, vec3(.4)));
@@ -585,6 +598,10 @@ void main() {
   }
 
   vec4 haze = texture(uHazeMap, p / SIZE);
+  // In a side view the haze hangs far behind the Wildlinge, and so does the glow around the sun: what stands in
+  // front keeps the contrast it was painted with. Alpha tells the last pass how much glow may spill over a pixel.
+  if (figure) haze = vec4(0., 0., 0., 1.);
+  float spill = figure ? 0. : 1.;
   if (!(uIndoor > 0. && mat == MAT_GLOW)) color = color * haze.a + haze.rgb;
   if (uHasEffects) {
     vec4 e = texelFetch(uEffect, g, 0);
@@ -592,8 +609,9 @@ void main() {
     color = color * (1. - b.a * .35) + toLinear(b.rgb) * 4.;
     vec3 c = toLinear(e.rgb / max(e.a, .004));
     color = mix(color, c * 2.3, e.a);
+    spill = mix(spill, 1., e.a);
   }
-  oColor = vec4(min(color, vec3(30.)), 1.);
+  oColor = vec4(min(color, vec3(30.)), spill);
 }`;
 
 // ---------------------------------------------------------------------------
@@ -662,9 +680,10 @@ void main() {
   if (uWorld) {
     // stay inside the game pixel, so upscaling never softens its edges
     vec2 t = clamp(p * uScale, cell * uScale + .5, (cell + 1.) * uScale - .5);
-    color = texture(uLit, t / (vec2(240., 160.) * uScale)).rgb;
+    vec4 lit = texture(uLit, t / (vec2(240., 160.) * uScale));
+    color = lit.rgb;
     vec2 uv = p / vec2(240., 160.);
-    color += texture(uBloom, uv).rgb * uBloomGain;
+    color += texture(uBloom, uv).rgb * uBloomGain * lit.a;
     vec2 d = uv * 2. - 1.;
     color *= 1. - uVignette * smoothstep(.35, 1.9, dot(d, d));
     color = max(vec3(0.), mix(vec3(dot(color, vec3(.2126, .7152, .0722))), color, uSaturation)) * uTint;
