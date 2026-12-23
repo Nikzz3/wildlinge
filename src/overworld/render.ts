@@ -74,6 +74,11 @@ function drawCell(gfx: Gfx, model: MapModel, tx: number, ty: number, x: number, 
   if (ground) gfx.surface(tileSurface(ground.id, y + TILE), () => gfx.drawBitmap(ground.bitmap, x, y));
   const foot = (model.footOf(tx, ty) + 1) * TILE - ty * TILE + y;
   gfx.surface(tileSurface(id, foot, model.def.kind === 'cave'), () => gfx.drawBitmap(animFrame(top, clock, id, seed), x, y));
+  if (id === 'water' && model.tile(tx, ty - 1) === 'bridge') {
+    // a bridge is flat for the light; its shade on the water stays painted
+    gfx.fillRect(x, y, TILE, 5, '#0a2c5070');
+    gfx.fillRect(x, y, TILE, 2, '#08203c70');
+  }
 }
 
 function drawTiles(gfx: Gfx, model: MapModel, camX: number, camY: number, clock: number): void {
