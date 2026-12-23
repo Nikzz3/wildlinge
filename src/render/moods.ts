@@ -62,10 +62,15 @@ export const MOODS = {
   morning: { ...DAY, sun: { dir: [-0.8, -0.5, 1], color: '#ffe2a6' }, haze: { color: '#ffeed0', density: 0.0014, height: 30 }, shafts: 2.6 },
   day: DAY,
   noon: { ...DAY, sun: { dir: [-0.42, -0.4, 1], color: '#fff6dd' }, clouds: 0.6 },
-  gold: { ...DAY, zenith: '#6f92d8', horizon: '#ffdcae', sun: { dir: [-0.95, -0.46, 0.72], color: '#ffd28a' }, haze: { color: '#ffdca8', density: 0.0014, height: 32 }, shafts: 2.4 },
+  gold: { ...DAY, zenith: '#6f92d8', horizon: '#f0dcc4', saturation: 0.95, sun: { dir: [-0.95, -0.46, 0.72], color: '#ffe2b4' }, haze: { color: '#ffdca8', density: 0.0014, height: 32 }, shafts: 2.4 },
   forest: {
+    ...DAY, zenith: '#7f9cc4', horizon: '#a8bcc4', bounce: '#70808a', sun: { dir: [-0.55, -0.5, 0.95], color: '#ffefca' }, sunlit: 1.02, shade: 0.5,
+    haze: { color: '#9cc4b8', density: 0.0019, height: 44 }, shafts: 3.6, clouds: 0.2, dapple: 1, bloom: 0.7, vignette: 0.5, saturation: 0.98,
+  },
+  /** The forest arena: a painted scene, lit more strongly than the map. */
+  thicket: {
     ...DAY, zenith: '#4a90b0', horizon: '#8cc4b8', bounce: '#3c7058', sun: { dir: [-0.55, -0.5, 0.95], color: '#fff0ae' }, sunlit: 1.12, shade: 0.36,
-    haze: { color: '#7cc0a8', density: 0.0019, height: 44 }, shafts: 3.6, clouds: 0.2, dapple: 1, bloom: 0.7, vignette: 0.55, saturation: 1.12,
+    haze: { color: '#7cc0a8', density: 0.0019, height: 44 }, shafts: 3.6, bloom: 0.7, vignette: 0.55, saturation: 1.12,
   },
   dusk: {
     ...DAY, zenith: '#4c62ac', horizon: '#98a0cc', bounce: '#565c78', sun: { dir: [-1, -0.4, 0.62], color: '#ffc49c' }, sunlit: 0.7, shade: 0.32,
@@ -102,7 +107,7 @@ export function moodOf(map: { id: string; kind: string; base: string }): MoodId 
 }
 
 export const BATTLE_MOOD: Record<BattleBg, MoodId> = {
-  grass: 'day', forest: 'forest', water: 'day', cave: 'cave', indoor: 'room', hall: 'hall', snow: 'snow', summit: 'alpenglow',
+  grass: 'day', forest: 'thicket', water: 'day', cave: 'cave', indoor: 'room', hall: 'hall', snow: 'snow', summit: 'alpenglow',
 };
 
 // ---------------------------------------------------------------------------

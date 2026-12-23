@@ -56,12 +56,13 @@ float skyOpening(vec2 q) {
   float open = 1.;
   if (uClouds > 0.) {
     float c = drift(m * .11 + vec2(-uTime * .55, uTime * .12)) * .65 + drift(m * .27 + vec2(-uTime * .8, 7.)) * .35;
-    open *= 1. - uClouds * .62 * smoothstep(.46, .66, c);
+    open *= 1. - uClouds * .5 * smoothstep(.4, .7, c);
   }
   if (uDapple > 0.) {
     vec2 sway = vec2(sin(uTime * .7 + m.y * .03), cos(uTime * .5 + m.x * .03)) * .8;
-    float leaves = drift((m + sway) * .5) * .5 + noise(mat2(.6, -.8, .8, .6) * (m - sway) * 1.15 + 9.) * .32 + drift(m * .15 + 31.) * .33;
-    open *= mix(1., smoothstep(.5, .66, leaves), uDapple);
+    // broad, slow shapes with wide edges: shade from crowns far above, not a pattern on the ground
+    float leaves = drift((m + sway) * .24) * .62 + noise(mat2(.6, -.8, .8, .6) * (m - sway) * .6 + 9.) * .2 + drift(m * .1 + 31.) * .3;
+    open *= 1. - uDapple * .6 * smoothstep(.68, .42, leaves);
   }
   return open;
 }
@@ -534,6 +535,9 @@ void main() {
     facing = mix(1., min(facing, 1.9), !upright ? .9 : side ? .42 : .72);
     float shade = sunShadow(P, upright);
     float open = side ? shade : uIndoor > 0. ? min(1.3, windowBeam(P, .16)) : shade * skyOpening(P.xy + uSlope * P.z);
+    // whoever stands in the shade still catches light from the side: people stay easy to see
+    bool person = mat == MAT_OBJECT && !side;
+    if (person && uIndoor <= 0.) open = mix(open, 1., .6);
     vec3 sun = uSunColor * open;
 
     float ao = upright ? texelFetch(uAo, g, 0).r : texture(uAo, p / SIZE).r;
@@ -543,7 +547,7 @@ void main() {
     // leaves let the low sun through
     if (mat == MAT_FOLIAGE) light += sun * vec3(.5, .62, .12) * .22 * max(0., N.x * uSunDir.x + .3);
 
-    light *= uGain * (figure ? 1.07 : 1.);
+    light *= uGain * (figure ? 1.07 : person ? 1.12 : 1.);
     float shine = 0.;
     vec3 gleam = vec3(0.);
     if (rough < .75 && uSunColor.g > 0.) shine = specular(N, V, uIndoor > 0. ? normalize(vec3(-.3, -.8, .7)) : (mat == MAT_WATER || mat == MAT_FLOOR) ? normalize(vec3(uSunDir.xy * .55, uSunDir.z)) : S, rough);
