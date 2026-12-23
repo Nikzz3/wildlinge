@@ -3,7 +3,7 @@
  * legend resolution, tile lookup, per-cell tile frames, building footprints, exits and solidity.
  */
 // cellFrames/TileNeighbours are not re-exported from src/art/index.ts yet (art owner: please export them).
-import { cellFrames, type TileNeighbours } from '../art/tiles';
+import { cellFrames, cellLayers, type TileNeighbours } from '../art/tiles';
 import type { Bitmap } from '../core/bitmap';
 import type { BuildingDef, MapDef } from '../core/contracts';
 import { DEFAULT_LEGEND, TILE_IDS, TILE_META, type TileId } from '../core/tiles-meta';
@@ -52,6 +52,8 @@ export class MapModel {
   private readonly ids: TileId[];
   /** Per-cell opaque frames (art-aware edges + ground underlay), filled on first use. */
   private readonly cells: (readonly Bitmap[] | undefined)[];
+  /** The same cells in layers, for the lit renderer. */
+  private readonly layered = new Map<number, ReturnType<typeof cellLayers>>();
   private readonly footprint: (BuildingDef | null)[];
   private readonly exitByTile = new Map<number, Exit>();
 
@@ -110,6 +112,28 @@ export class MapModel {
     }
     const i = y * this.w + x;
     return (this.cells[i] ??= cellFrames(this.ids[i]!, this.neighbours(x, y), this.base, x, y));
+  }
+
+  /** Ground and object of a cell as separate pictures; the border tile outside the map. */
+  layers(x: number, y: number): ReturnType<typeof cellLayers> {
+    const inside = this.inBounds(x, y);
+    // outside the map the terrain repeats every four tiles
+    const key = inside ? y * this.w + x : -1 - (x & 3) - (y & 3) * 4;
+    let l = this.layered.get(key);
+    if (!l) {
+      const b = this.border;
+      l = cellLayers(inside ? this.ids[key]! : b, inside ? this.neighbours(x, y) : { n: b, e: b, s: b, w: b }, this.base, x, y);
+      this.layered.set(key, l);
+    }
+    return l;
+  }
+
+  /** Bottom row of the unbroken run of the same tile below (x, y): where a cliff or a deep table meets the ground. */
+  footOf(x: number, y: number): number {
+    const id = this.tile(x, y);
+    let foot = y;
+    while (foot < y + 6 && this.tile(x, foot + 1) === id && id !== null) foot++;
+    return foot;
   }
 
   buildingAt(x: number, y: number): BuildingDef | null {

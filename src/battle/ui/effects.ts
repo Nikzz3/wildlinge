@@ -18,6 +18,11 @@ export interface Effect {
 // Pixel primitives
 // ---------------------------------------------------------------------------
 
+/** An effect in the air lights the ground and the Wildlinge around it. */
+function lamp(gfx: Gfx, at: Point, color: string, radius: number, power: number): void {
+  gfx.light({ x: at.x, y: at.y + 20, z: 20, radius, color, power });
+}
+
 function disc(gfx: Gfx, cx: number, cy: number, r: number, color: string): void {
   const rr = Math.max(0, Math.round(r));
   for (let dy = -rr; dy <= rr; dy++) {
@@ -53,7 +58,8 @@ function drawShape(gfx: Gfx, shape: Shape, x: number, y: number, size: number, c
   x = Math.round(x);
   y = Math.round(y);
   if (shape === 'flame' || shape === 'spark' || shape === 'star' || shape === 'shard') {
-    gfx.drawBitmap(glow, x - 16, y - 16, { tint: color, alpha: 0.64 });
+    if (gfx.lit) lamp(gfx, { x, y }, color, 38, 0.5);
+    else gfx.drawBitmap(glow, x - 16, y - 16, { tint: color, alpha: 0.64 });
   }
   switch (shape) {
     case 'dot':
@@ -192,7 +198,10 @@ export class Particle implements Effect {
       x += Math.cos(p.orbit.angle) * p.orbit.r;
       y += Math.sin(p.orbit.angle) * p.orbit.r * (p.orbit.squash ?? 1);
     }
-    drawShape(gfx, p.shape, x, y, p.size, color, p.dark ?? color);
+    const spin = p.orbit ? p.orbit.r * p.orbit.speed : 0;
+    const vx = (p.vx ?? 0) - Math.sin(p.orbit?.angle ?? 0) * spin;
+    const vy = (p.vy ?? 0) + Math.cos(p.orbit?.angle ?? 0) * spin * (p.orbit?.squash ?? 1);
+    gfx.effect(vx, vy, () => drawShape(gfx, p.shape, x, y, p.size, color, p.dark ?? color));
   }
 }
 
@@ -217,7 +226,7 @@ class Timed implements Effect {
   render(gfx: Gfx): void {
     const f = this.frame - this.delay;
     if (f < 0) return;
-    this.draw(gfx, Math.min(1, f / Math.max(1, this.frames)), f);
+    gfx.effect(0, 0, () => this.draw(gfx, Math.min(1, f / Math.max(1, this.frames)), f));
   }
 }
 
@@ -232,6 +241,7 @@ for (let y = 0; y < glow.h; y++)
 /** A pool of coloured light that fades as an action lands. */
 export function bloom(at: Point, color: string, frames: number): Effect {
   return new Timed(frames, (gfx, t) => {
+    if (gfx.lit) return lamp(gfx, at, color, 70 + 50 * t, 2.2 * (1 - t) ** 2);
     const scale = 2 + 2 * t;
     const half = glow.w * scale / 2;
     gfx.drawBitmap(glow, at.x - half, at.y - half, { tint: color, alpha: (1 - t) ** 2, scale });
@@ -259,7 +269,8 @@ export function bolt(rng: Rng, a: Point, b: Point, frames: number, colors: reado
       for (let i = 1; i < points.length; i++) {
         const p = points[i - 1]!;
         const q = points[i]!;
-        gfx.drawBitmap(glow, p.x - 16, p.y - 16, { tint: colors[1], alpha: 0.68 });
+        if (gfx.lit) lamp(gfx, p, colors[1], 64, 0.7);
+        else gfx.drawBitmap(glow, p.x - 16, p.y - 16, { tint: colors[1], alpha: 0.68 });
         line(gfx, p.x, p.y, q.x, q.y, colors[1], 3);
         line(gfx, p.x, p.y, q.x, q.y, colors[0], 1);
       }
@@ -276,7 +287,8 @@ export function beam(a: Point, b: Point, frames: number, colors: readonly [strin
     const ex = a.x + (b.x - a.x) * reach;
     const ey = a.y + (b.y - a.y) * reach;
     const wobble = f % 4 < 2 ? 0 : 1;
-    for (let j = 0; j <= 12; j++) {
+    if (gfx.lit) for (let j = 0; j <= 4; j++) lamp(gfx, { x: a.x + ((ex - a.x) * j) / 4, y: a.y + ((ey - a.y) * j) / 4 }, colors[1], 66, 0.8);
+    else for (let j = 0; j <= 12; j++) {
       gfx.drawBitmap(glow, a.x + (ex - a.x) * j / 12 - 16, a.y + (ey - a.y) * j / 12 - 16, { tint: colors[1], alpha: 0.6 });
     }
     line(gfx, a.x, a.y, ex, ey, colors[2], thick + 2 + wobble);

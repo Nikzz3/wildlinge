@@ -1,12 +1,14 @@
 /** Draws the overworld: tiles (autotiled, animated), buildings, y-sorted characters/items, emotes, area banner. */
-import { buildingBitmap, charFrame, icon, TILE_ANIM_TICKS, tileOverlay } from '../art';
+import { buildingBitmap, charFrame, icon, TILE_ANIM_TICKS, tileFrames, tileOverlay } from '../art';
 import { canopy } from '../art/canopy';
 import { hash, WOOD } from '../art/world-palette';
 import { type Bitmap, bitmapFromRows } from '../core/bitmap';
-import type { Gfx } from '../core/contracts';
+import type { Gfx, Surface } from '../core/contracts';
+import { type MoodId, MOODS, moodOf } from '../render/moods';
 import { TILE_META, type TileId } from '../core/tiles-meta';
 import { type Actor, TILE } from './actor';
 import { drawAtmosphere, drawCrystalLight, drawWindowLight } from './atmosphere';
+import { tileSurface } from './surfaces';
 import type { MapModel } from './map-model';
 import type { OverworldScene } from './scene';
 
@@ -26,6 +28,8 @@ export interface Banner {
   start: number;
 }
 const BANNER_SLIDE = 12;
+/** Smoke and the like: shown as painted. */
+const AIR: Surface = { kind: 'glow', glow: 0 };
 
 function animFrame(frames: readonly Bitmap[], clock: number, id: TileId, seed: number): Bitmap {
   const ticks = id === 'water' || id === 'flame' ? 9 : TILE_ANIM_TICKS;
@@ -44,11 +48,39 @@ export function drawOverworld(gfx: Gfx, ow: OverworldScene, clock: number): void
   const camY = indoor
     ? Math.max(ow.player.pixelY() - (ow.model.h > 10 ? PLAYER_SCREEN_Y : 92), Math.min(-8, (ow.model.h * TILE - gfx.height) / 2))
     : ow.player.pixelY() - PLAYER_SCREEN_Y;
-  drawTiles(gfx, ow.model, camX, camY, clock);
-  drawBuildings(gfx, ow.model, camX, camY, clock);
-  drawCharacters(gfx, ow, camX, camY, clock);
-  drawAtmosphere(gfx, ow.model, camX, camY, clock);
+  const mood = moodOf({ id: ow.map.id, kind: ow.map.kind, base: ow.model.base });
+  const windows = indoor ? windowsOf(ow.model).map((w) => ({ x: w.x - camX, y: w.y - camY })) : undefined;
+  gfx.world({ mood, camX, camY, clock, windows }, () => {
+    drawTiles(gfx, ow.model, camX, camY, clock);
+    drawBuildings(gfx, ow.model, camX, camY, clock, mood);
+    drawCharacters(gfx, ow, camX, camY, clock);
+    if (!gfx.lit) drawEmotes(gfx, ow, camX, camY);
+    drawAtmosphere(gfx, ow.model, camX, camY, clock);
+  });
+  // speech signs above heads stay clear of light and haze
+  if (gfx.lit) drawEmotes(gfx, ow, camX, camY);
   drawBanner(gfx, ow.banner, clock);
+}
+
+/** Panes in the back wall, in map pixels: the middle of each window and the foot of its wall. */
+function windowsOf(model: MapModel): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (let y = 0; y < model.h; y++) for (let x = 0; x < model.w; x++) if (model.tile(x, y) === 'wall_window') out.push({ x: x * TILE + 8, y: (y + 1) * TILE });
+  return out;
+}
+
+/** One cell for the lit renderer: ground first, then whatever stands on it with its own surface and shadow. */
+function drawCell(gfx: Gfx, model: MapModel, tx: number, ty: number, x: number, y: number, clock: number, seed: number): void {
+  const id = model.tile(tx, ty) ?? model.border;
+  const { ground, top } = model.layers(tx, ty);
+  if (ground) gfx.surface(tileSurface(ground.id, y + TILE), () => gfx.drawBitmap(ground.bitmap, x, y));
+  const foot = (model.footOf(tx, ty) + 1) * TILE - ty * TILE + y;
+  gfx.surface(tileSurface(id, foot, model.def.kind === 'cave'), () => gfx.drawBitmap(animFrame(top, clock, id, seed), x, y));
+  if (id === 'water' && model.tile(tx, ty - 1) === 'bridge') {
+    // a bridge is flat for the light; its shade on the water stays painted
+    gfx.fillRect(x, y, TILE, 5, '#0a2c5070');
+    gfx.fillRect(x, y, TILE, 2, '#08203c70');
+  }
 }
 
 function drawTiles(gfx: Gfx, model: MapModel, camX: number, camY: number, clock: number): void {
@@ -70,13 +102,20 @@ function drawTiles(gfx: Gfx, model: MapModel, camX: number, camY: number, clock:
         const jitter = Math.floor(hash(tx, ty, 5) * 5) - 2;
         const ground = (model.tile(tx, ty + 1) ?? model.border) !== 'tree';
         const floor = winter ? '#26415d' : '#1b4942';
-        gfx.fillRect(x, y, TILE, TILE, floor);
-        if (ground) {
+        const beside = gfx.lit && [[0, 1], [1, 0], [-1, 0], [0, -1]].some(([dx, dy]) => (model.tile(tx + dx!, ty + dy!) ?? model.border) !== 'tree');
+        if (beside) {
+          // the edge of a wood stands on open ground; the light darkens it by itself
+          gfx.drawBitmap(tileFrames(winter ? 'snow' : 'grass', 0, seed)[0]!, x, y);
+        } else gfx.fillRect(x, y, TILE, TILE, floor);
+        if (ground && !gfx.lit) {
           gfx.fillRect(x, y + 11, TILE, 5, winter ? '#91afd2' : '#4d9049');
           gfx.fillRect(x, y + 14, TILE, 2, winter ? '#cce3fa' : '#68a14c');
         }
         const base = ground ? 16 : 14 + Math.floor(hash(tx, ty, 6) * 5);
         trees.push({ image, x: x - 5 + jitter, y: y + base - image.h });
+      } else if (gfx.lit) {
+        // also just outside the screen: shadows and lamplight reach in
+        drawCell(gfx, model, tx, ty, x, y, clock, seed);
       } else if (x > -TILE && x < gfx.width && y > -TILE && y < gfx.height) {
         gfx.drawBitmap(animFrame(model.frames(tx, ty), clock, id, seed), x, y);
       }
@@ -84,6 +123,19 @@ function drawTiles(gfx: Gfx, model: MapModel, camX: number, camY: number, clock:
         lights.push({ id, x, y, seed });
     }
 
+  if (!gfx.lit) drawTileShadows(gfx, model, x0, y0, camX, camY);
+  if (!gfx.lit) for (const t of trees) gfx.drawBitmap(t.image, t.x + 7, t.y + 10, { tint: '#0d2a43', alpha: 0.35 });
+  for (const t of trees) gfx.surface({ kind: 'foliage', stand: t.y + t.image.h, cast: 'sheet' }, () => gfx.drawBitmap(t.image, t.x, t.y));
+  if (model.def.kind === 'indoor') gfx.surface({ kind: 'object' }, () => drawCutaway(gfx, model, camX, camY));
+  for (const light of lights) {
+    const { id, x, y, seed } = light;
+    if (id === 'wall_window') drawWindowLight(gfx, x, y);
+    else drawCrystalLight(gfx, x, y, clock + seed * 12, id === 'flame');
+  }
+}
+
+/** Painted shadows of the flat renderer. */
+function drawTileShadows(gfx: Gfx, model: MapModel, x0: number, y0: number, camX: number, camY: number): void {
   for (let ty = y0 - 1; ty < y0 + ROWS; ty++)
     for (let tx = x0 - 1; tx < x0 + COLS; tx++) {
       const id = model.tile(tx, ty);
@@ -107,14 +159,6 @@ function drawTiles(gfx: Gfx, model: MapModel, camX: number, camY: number, clock:
       }
       if (id === 'table' && model.tile(tx + 1, ty) !== 'table') gfx.fillRect(x + 16, y + 3, 3, 13, '#33233460');
     }
-  for (const t of trees) gfx.drawBitmap(t.image, t.x + 7, t.y + 10, { tint: '#0d2a43', alpha: 0.35 });
-  for (const t of trees) gfx.drawBitmap(t.image, t.x, t.y);
-  if (model.def.kind === 'indoor') drawCutaway(gfx, model, camX, camY);
-  for (const light of lights) {
-    const { id, x, y, seed } = light;
-    if (id === 'wall_window') drawWindowLight(gfx, x, y);
-    else drawCrystalLight(gfx, x, y, clock + seed * 12, id === 'flame');
-  }
 }
 
 /** Timber wall caps and beams around a cutaway interior, leaving the exit mat open. */
@@ -137,26 +181,32 @@ function drawCutaway(gfx: Gfx, model: MapModel, camX: number, camY: number): voi
   for (let i = 0; i < model.w; i++) {
     if (model.tile(i, model.h - 1) === 'void') log(x + i * TILE, y + h, TILE, 6);
   }
+  if (gfx.lit) return;
   gfx.fillRect(x, y + TILE, 4, h - TILE, '#161b3c38');
   gfx.fillRect(x + w - 4, y + TILE, 4, h - TILE, '#161b3c38');
 }
 
-function drawBuildings(gfx: Gfx, model: MapModel, camX: number, camY: number, clock: number): void {
+function drawBuildings(gfx: Gfx, model: MapModel, camX: number, camY: number, clock: number, mood: MoodId): void {
   for (const b of model.def.buildings ?? []) {
     const sx = b.x * TILE - camX;
     const sy = b.y * TILE - camY;
-    if (sx >= gfx.width || sy > gfx.height + 20 || sx + b.w * TILE + 12 < 0 || sy + b.h * TILE + 10 < 0) continue;
+    if (sx >= gfx.width || sy > gfx.height + 20 || sx + b.w * TILE + 40 < 0 || sy + b.h * TILE + 40 < 0) continue;
     const image = buildingBitmap(b.style, b.w, b.h, b.door.dx, model.base === 'snow');
-    gfx.drawBitmap(image, sx + 10, sy + 8, { tint: '#13233f', alpha: 0.32 });
-    gfx.drawBitmap(image, sx + 3, sy + 3, { tint: '#142138', alpha: 0.31 });
-    gfx.drawBitmap(image, sx, sy);
+    if (!gfx.lit) {
+      gfx.drawBitmap(image, sx + 10, sy + 8, { tint: '#13233f', alpha: 0.32 });
+      gfx.drawBitmap(image, sx + 3, sy + 3, { tint: '#142138', alpha: 0.31 });
+    }
+    const house: Surface = { kind: 'building', stand: sy + image.h, height: 44, cast: { depth: image.h * 0.55, height: Math.min(34, image.h * 0.45) } };
+    gfx.surface(house, () => gfx.drawBitmap(image, sx, sy));
+    // the lit doorway spills onto the step
+    gfx.light({ x: sx + b.door.dx * TILE + 8, y: sy + image.h + 5, z: 7, radius: 34, color: MOODS[mood].window, power: MOODS[mood].lamps * 0.2 });
     if (b.style.startsWith('house_') && b.w >= 4) {
       const chimney = sx + (b.door.dx >= b.w / 2 ? 1 : b.w - 2) * TILE + 7;
       for (let i = 0; i < 5; i++) {
         const age = ((clock + 20 * i + b.x * 7) % 100) / 100;
         const x = chimney + age * 9 + Math.sin(age * 10) * 2;
         const y = sy + 2 - age * 20;
-        gfx.fillRect(x, y, 2 + age * 4, 2 + age * 3, `rgba(253,239,219,${0.57 * (1 - age)})`);
+        gfx.surface(AIR, () => gfx.fillRect(x, y, 2 + age * 4, 2 + age * 3, `rgba(253,239,219,${0.57 * (1 - age)})`));
       }
     }
   }
@@ -172,7 +222,7 @@ function drawCharacters(gfx: Gfx, ow: OverworldScene, camX: number, camY: number
   const tallOverlay = (tx: number, ty: number) => {
     const id: TileId | null = model.tile(tx, ty);
     const over = id && TILE_META[id].tall ? tileOverlay(id, tx, ty) : null;
-    if (over) gfx.drawBitmap(over, tx * TILE - camX, ty * TILE - camY);
+    if (over) gfx.surface(tileSurface(id!, 0), () => gfx.drawBitmap(over, tx * TILE - camX, ty * TILE - camY));
   };
   const list: Drawable[] = [];
   const itemBall = charFrame('item_ball', 'down', 0);
@@ -181,7 +231,8 @@ function drawCharacters(gfx: Gfx, ow: OverworldScene, camX: number, camY: number
     list.push({
       y: item.y * TILE,
       draw: () => {
-        gfx.drawBitmap(itemBall, item.x * TILE - camX, item.y * TILE - camY + SPRITE_DY);
+        const y = item.y * TILE - camY;
+        gfx.surface({ kind: 'crystal', stand: y + 13, cast: 'sheet' }, () => gfx.drawBitmap(itemBall, item.x * TILE - camX, y + SPRITE_DY));
         tallOverlay(item.x, item.y);
       },
     });
@@ -196,7 +247,7 @@ function drawCharacters(gfx: Gfx, ow: OverworldScene, camX: number, camY: number
         const sprite = charFrame(a.sprite, a.facing, a.frame(clock));
         const tx = Math.round(a.pixelX() / TILE);
         const ty = Math.round(a.pixelY() / TILE);
-        if (model.tile(tx, ty + 1) === 'water' && !a.jumping) {
+        if (!gfx.lit && model.tile(tx, ty + 1) === 'water' && !a.jumping) {
           // Broken reflection, clipped to the water directly south of the bank.
           const bank = (ty + 1) * TILE - camY;
           gfx.clipped(tx * TILE - camX, bank, TILE, TILE, () => {
@@ -207,8 +258,10 @@ function drawCharacters(gfx: Gfx, ow: OverworldScene, camX: number, camY: number
             }
           });
         }
-        gfx.drawBitmap(icon('shadow'), sx + (a.jumping ? 0 : 2), sy + 9);
-        gfx.drawBitmap(sprite, sx, sy + SPRITE_DY - a.lift());
+        if (!gfx.lit) gfx.drawBitmap(icon('shadow'), sx + (a.jumping ? 0 : 2), sy + 9);
+        const figure: Surface = { kind: 'figure', stand: sy + sprite.h + SPRITE_DY - 1, cast: 'sheet' };
+        gfx.surface(figure, () => gfx.drawBitmap(sprite, sx, sy + SPRITE_DY - a.lift()));
+        if (a.sprite === 'legend') gfx.light({ x: sx + 8, y: sy + 14, z: 8, radius: 48, color: '#ff9a3c', power: 0.2 });
         if (a.jumping) return;
         tallOverlay(a.x, a.y);
         if (a.moving) tallOverlay(a.fromX, a.fromY);
@@ -217,7 +270,10 @@ function drawCharacters(gfx: Gfx, ow: OverworldScene, camX: number, camY: number
   }
   list.sort((a, b) => a.y - b.y);
   for (const d of list) d.draw();
-  for (const a of actors) {
+}
+
+function drawEmotes(gfx: Gfx, ow: OverworldScene, camX: number, camY: number): void {
+  for (const a of [...ow.npcs, ow.player]) {
     if (!a.emote) continue;
     gfx.drawBitmap(icon(`emote_${a.emote.kind}`), a.pixelX() - camX, a.pixelY() - camY + SPRITE_DY - 15 - a.lift());
   }

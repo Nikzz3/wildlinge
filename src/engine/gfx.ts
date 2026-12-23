@@ -1,6 +1,6 @@
 import type { Bitmap } from '../core/bitmap';
 import { parseColor } from '../core/bitmap';
-import type { DrawOpts, Gfx, TextOpts } from '../core/contracts';
+import type { DrawOpts, Gfx, Light, Stage, Surface as LitSurface, TextOpts } from '../core/contracts';
 import { GLYPH_OFFSET_Y, LINE_HEIGHT, charAdvance, glyphFor, measureText, wrapText } from './text';
 
 export const SCREEN_W = 240;
@@ -87,74 +87,27 @@ function glyphSurface(ch: string, color: string): Surface | null {
   return s;
 }
 
-export class CanvasGfx implements Gfx {
+/** A Gfx plus the end of the frame. */
+export interface Renderer extends Gfx {
+  /** Shows the frame. False: it has to be drawn once more (the lit renderer ran out of texture space). */
+  present(): boolean;
+  /** Real frame interval in ms; the lit renderer lowers its quality when the device cannot keep up. */
+  pace(ms: number): void;
+}
+
+/** The windows, bars and measurements every renderer shares, built from its fillRect. */
+export abstract class BaseGfx {
   readonly width = SCREEN_W;
   readonly height = SCREEN_H;
   readonly lineHeight = LINE_HEIGHT;
 
-  constructor(private readonly ctx: CanvasRenderingContext2D) {
-    ctx.imageSmoothingEnabled = false;
-  }
-
-  clear(color: string): void {
-    this.ctx.fillStyle = color;
-    this.ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-  }
-
-  fillRect(x: number, y: number, w: number, h: number, color: string): void {
-    if (w <= 0 || h <= 0) return;
-    this.ctx.fillStyle = color;
-    this.ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-  }
+  abstract fillRect(x: number, y: number, w: number, h: number, color: string): void;
 
   strokeRect(x: number, y: number, w: number, h: number, color: string): void {
     this.fillRect(x, y, w, 1, color);
     this.fillRect(x, y + h - 1, w, 1, color);
     this.fillRect(x, y, 1, h, color);
     this.fillRect(x + w - 1, y, 1, h, color);
-  }
-
-  drawBitmap(b: Bitmap, x: number, y: number, opts: DrawOpts = {}): void {
-    const surface = toSurface(b, opts.tint);
-    const src = opts.src ?? { x: 0, y: 0, w: b.w, h: b.h };
-    const scale = opts.scale ?? 1;
-    const dw = Math.round(src.w * scale);
-    const dh = Math.round(src.h * scale);
-    const ctx = this.ctx;
-    const alpha = opts.alpha ?? 1;
-    if (alpha <= 0) return;
-    ctx.save();
-    ctx.globalAlpha *= alpha;
-    const rx = Math.round(x);
-    const ry = Math.round(y);
-    if (opts.flipX) {
-      ctx.translate(rx + dw, ry);
-      ctx.scale(-1, 1);
-      ctx.drawImage(surface, src.x, src.y, src.w, src.h, 0, 0, dw, dh);
-    } else {
-      ctx.drawImage(surface, src.x, src.y, src.w, src.h, rx, ry, dw, dh);
-    }
-    ctx.restore();
-  }
-
-  drawText(text: string, x: number, y: number, opts: TextOpts = {}): void {
-    const color = opts.color ?? COLORS.text;
-    const shadow = opts.shadow === undefined ? COLORS.textShadow : opts.shadow;
-    let cx = Math.round(x);
-    if (opts.align === 'center') cx -= Math.floor(measureText(text) / 2);
-    else if (opts.align === 'right') cx -= measureText(text);
-    const cy = Math.round(y) + GLYPH_OFFSET_Y;
-    for (const ch of text) {
-      if (ch !== ' ') {
-        if (shadow) {
-          const s = glyphSurface(ch, shadow);
-          if (s) this.ctx.drawImage(s, cx + 1, cy + 1);
-        }
-        const g = glyphSurface(ch, color);
-        if (g) this.ctx.drawImage(g, cx, cy);
-      }
-      cx += charAdvance(ch);
-    }
   }
 
   measureText(text: string): number {
@@ -204,6 +157,89 @@ export class CanvasGfx implements Gfx {
     if (frac > 0.5) return '#34ce85';
     if (frac > 0.2) return '#ffbd38';
     return '#f45042';
+  }
+}
+
+export class CanvasGfx extends BaseGfx implements Renderer {
+  readonly lit = false;
+
+  constructor(private readonly ctx: CanvasRenderingContext2D) {
+    super();
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  world(_stage: Stage, fn: () => void): void {
+    fn();
+  }
+
+  surface(_surface: LitSurface, fn: () => void): void {
+    fn();
+  }
+
+  light(_light: Light): void {}
+
+  effect(_vx: number, _vy: number, fn: () => void): void {
+    fn();
+  }
+
+  present(): boolean {
+    return true;
+  }
+
+  pace(): void {}
+
+  clear(color: string): void {
+    this.ctx.fillStyle = color;
+    this.ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+  }
+
+  fillRect(x: number, y: number, w: number, h: number, color: string): void {
+    if (w <= 0 || h <= 0) return;
+    this.ctx.fillStyle = color;
+    this.ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  drawBitmap(b: Bitmap, x: number, y: number, opts: DrawOpts = {}): void {
+    const surface = toSurface(b, opts.tint);
+    const src = opts.src ?? { x: 0, y: 0, w: b.w, h: b.h };
+    const scale = opts.scale ?? 1;
+    const dw = Math.round(src.w * scale);
+    const dh = Math.round(src.h * scale);
+    const ctx = this.ctx;
+    const alpha = opts.alpha ?? 1;
+    if (alpha <= 0) return;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    if (opts.flipX) {
+      ctx.translate(rx + dw, ry);
+      ctx.scale(-1, 1);
+      ctx.drawImage(surface, src.x, src.y, src.w, src.h, 0, 0, dw, dh);
+    } else {
+      ctx.drawImage(surface, src.x, src.y, src.w, src.h, rx, ry, dw, dh);
+    }
+    ctx.restore();
+  }
+
+  drawText(text: string, x: number, y: number, opts: TextOpts = {}): void {
+    const color = opts.color ?? COLORS.text;
+    const shadow = opts.shadow === undefined ? COLORS.textShadow : opts.shadow;
+    let cx = Math.round(x);
+    if (opts.align === 'center') cx -= Math.floor(measureText(text) / 2);
+    else if (opts.align === 'right') cx -= measureText(text);
+    const cy = Math.round(y) + GLYPH_OFFSET_Y;
+    for (const ch of text) {
+      if (ch !== ' ') {
+        if (shadow) {
+          const s = glyphSurface(ch, shadow);
+          if (s) this.ctx.drawImage(s, cx + 1, cy + 1);
+        }
+        const g = glyphSurface(ch, color);
+        if (g) this.ctx.drawImage(g, cx, cy);
+      }
+      cx += charAdvance(ch);
+    }
   }
 
   overlay(color: string, alpha: number): void {

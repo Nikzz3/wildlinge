@@ -56,6 +56,25 @@ export function cellFrames(id: TileId, nb: TileNeighbours, base: TileId, x = 0, 
 }
 
 /**
+ * The same cell taken apart for the lit renderer: the ground below and what stands or lies on it, without the
+ * painted shadows. ground is null when the tile covers its cell completely.
+ */
+export function cellLayers(id: TileId, nb: TileNeighbours, base: TileId, x = 0, y = 0): { ground: { id: TileId; bitmap: Bitmap } | null; top: readonly Bitmap[] } {
+  const seed = (x & 3) + (y & 3) * 4;
+  const variant = VARIED.has(id) ? seed + (base === 'snow' && (id === 'cliff' || id === 'path') ? 16 : 0) : 0;
+  const e = tileEdges(id, nb);
+  if (id === 'cave_entrance' || tileFrames(id, e, variant).every(isOpaque)) return { ground: null, top: cellFrames(id, nb, base, x, y) };
+  const under = tileUnderlay(id, nb, base);
+  const ue = WALLS.has(under) ? tileEdges(under, nb) : 0;
+  const top = cached(`solid:${id}:${variant}:${e}`, () => tileFrames(id, e, variant).map((f) => {
+    const b = copyBitmap(f);
+    for (let i = 3; i < b.data.length; i += 4) if (b.data[i]! < 255) b.data[i] = 0;
+    return b;
+  }));
+  return { ground: { id: under, bitmap: tileFrames(under, ue, VARIED.has(under) ? seed : 0)[0]! }, top };
+}
+
+/**
  * 16×16 frames for a tile (length ≥ 1). `edges` (EDGE_* bitmask) lets autotiled tiles
  * (e.g. water shores, path borders) draw transitions; other tiles ignore it.
  * Transparent pixels show the ground underneath and translucent ones (SHADOW) darken it —

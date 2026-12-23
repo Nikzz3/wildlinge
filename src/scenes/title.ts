@@ -10,7 +10,7 @@ import { START } from '../world';
 import { clamp01, drawBottom, sparkle, withAlpha } from './fx';
 import { runIntro } from './intro';
 import { copyrightSign, drawShine, titleLogo } from './logo';
-import { SUMMIT, drawPanoramaBack, drawPanoramaFront } from './panorama';
+import { SUMMIT, drawPanoramaBack, drawPanoramaFront, eveningStage } from './panorama';
 
 /** The fire/light guardian of the Alpenglut. */
 const LEGEND_SPECIES = 'lindglut';
@@ -172,9 +172,11 @@ class TitleScene implements Scene {
 
   render(gfx: Gfx, g: GameContext): void {
     const f = g.frame;
-    drawPanoramaBack(gfx, f);
-    this.drawLegend(gfx, f);
-    drawPanoramaFront(gfx, f);
+    gfx.world(eveningStage(f), () => {
+      drawPanoramaBack(gfx, f);
+      this.drawLegend(gfx, f);
+      drawPanoramaFront(gfx, f);
+    });
     if (this.mode !== 'attract') gfx.overlay('#07182c', 0.62);
     this.drawLogo(gfx);
     if (this.mode === 'attract') this.drawPrompt(gfx, f);
@@ -189,9 +191,10 @@ class TitleScene implements Scene {
     // a dark silhouette with a bright rim, revealed after the logo has landed; then a soft pulsing glow
     const reveal = clamp01((this.t - REVEAL_AT) / REVEAL_FRAMES);
     const rim = reveal >= 1 ? 0.35 + 0.15 * Math.sin(f / 22) : 0.9;
+    gfx.light({ x: cx, y: bottom + 6, z: 30, radius: 80, color: '#ffb060', power: 0.25 * reveal });
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const)
       drawBottom(gfx, sprite, cx + dx, bottom + dy, { tint: '#ffe0a0', alpha: rim });
-    if (reveal > 0) drawBottom(gfx, sprite, cx, bottom);
+    if (reveal > 0) gfx.surface({ kind: 'creature', stand: SUMMIT.y + 2, glow: 0.35 * reveal }, () => drawBottom(gfx, sprite, cx, bottom));
     if (reveal < 1) drawBottom(gfx, sprite, cx, bottom, { tint: '#2a1030', alpha: 1 - reveal });
     // expanding ring of sparkles when the guardian appears
     const ring = (this.t - REVEAL_AT) / 40;

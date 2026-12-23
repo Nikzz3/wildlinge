@@ -144,6 +144,22 @@ body but keeps the exported signatures; other modules import only from these ent
   player creature (64×64 back sprite) bottom-left, player HUD right; text/command box
   bottom 48px.
 
+### Light
+
+Two renderers implement `Gfx`. `CanvasGfx` (Canvas 2D) draws the calls as they are. `LitGfx`
+(`src/render/`, WebGL 2) draws the same calls into layers and lights them at display resolution; it runs
+wherever a graphics chip offers WebGL 2, otherwise the flat one takes over. `?gfx=flat` forces the flat
+picture, `?gfx=0`…`3` a fixed quality (0 = best).
+
+- `gfx.world(stage, fn)`: what `fn` draws is the lit place. Everything drawn later is interface and stays
+  exactly as drawn. Never draw text, windows or menus inside `world`.
+- `gfx.surface({ kind, stand, cast }, fn)`: what the art is made of, the ground line it stands on, and the
+  shadow it throws. Normals, roughness and glow are baked from the bitmap (`surface.ts`).
+- `gfx.light(…)`: a lamp for this frame. `gfx.effect(vx, vy, fn)`: a glowing effect, blurred along its motion.
+- Painted shadows, glows and vignettes belong to the flat picture: guard them with `if (!gfx.lit)`.
+- Each place's sky, sun, haze and grade: `moods.ts`. Passes and shading: `shaders.ts`.
+- New tiles need an entry in `src/overworld/surfaces.ts`.
+
 ### Input
 
 Arrows/WASD = d-pad, `Z`/`Y`/`Space`/`J` = A (confirm/interact), `X`/`Backspace`/`K`/`Esc` = B

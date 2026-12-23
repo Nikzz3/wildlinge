@@ -1,7 +1,8 @@
 /** Original alpine battle stages. Each scene is painted once at game resolution. */
 import { type Bitmap, getPixel, mix } from '../../core/bitmap';
-import type { Gfx, Side } from '../../core/contracts';
+import type { Gfx, Side, Stage, Surface, SurfaceKind } from '../../core/contracts';
 import type { BattleBg } from '../../core/types';
+import { BATTLE_MOOD } from '../../render/moods';
 import { FIELD_H, PLATFORM } from './layout';
 import { Painter } from './paint';
 
@@ -395,12 +396,50 @@ export function platformPos(side: Side): { x: number; y: number } {
   return { x: p.cx - p.rx, y: p.cy - p.ry };
 }
 
+/** First row of the ground; everything above is distance. */
+const HORIZON = 49;
+const GROUND_KIND: Record<BattleBg, SurfaceKind> = {
+  grass: 'ground', forest: 'ground', water: 'water', cave: 'floor', indoor: 'floor', hall: 'floor', snow: 'snow', summit: 'snow',
+};
+/** Big crystals painted into the cave: x, foot, height. */
+const CAVE_CRYSTALS = [[81, 54, 21], [137, 57, 35], [223, 61, 44], [25, 65, 40], [9, 108, 32], [116, 94, 14]] as const;
+
+export function battleStage(bg: BattleBg, frame: number): Stage {
+  const indoor = bg === 'indoor' || bg === 'hall';
+  const sky = bg !== 'cave' && bg !== 'forest' && !indoor;
+  return { mood: BATTLE_MOOD[bg], camX: 0, camY: 0, clock: frame, horizon: HORIZON, windows: indoor ? [] : undefined, glare: sky ? { x: SUN_X, y: 19 } : bg === 'forest' ? { x: 155, y: 0 } : undefined };
+}
+
+/** The painted stage: the distance as it is, the ground as a surface that takes shadows, light and reflections. */
+export function drawBackdrop(gfx: Gfx, bg: BattleBg, frame: number): void {
+  const b = backdrop(bg);
+  gfx.surface({ kind: 'painted' }, () => gfx.drawBitmap(b, 0, 0, { src: { x: 0, y: 0, w: W, h: HORIZON } }));
+  gfx.surface({ kind: GROUND_KIND[bg] }, () => gfx.drawBitmap(b, 0, HORIZON, { src: { x: 0, y: HORIZON, w: W, h: FIELD_H - HORIZON } }));
+  if (bg !== 'cave') return;
+  CAVE_CRYSTALS.forEach(([x, y, h], i) => {
+    gfx.light({ x, y: y + 4, z: h * 0.6, radius: 30 + h, color: i % 2 ? '#8a70ff' : '#40d0ff', power: 0.75 + 0.12 * Math.sin(frame / 40 + i * 2) });
+  });
+}
+
+export function drawPlatform(gfx: Gfx, bg: BattleBg, side: Side, dx: number): void {
+  const at = platformPos(side);
+  const kind = bg === 'water' ? 'ground' : GROUND_KIND[bg];
+  gfx.surface({ kind }, () => gfx.drawBitmap(platform(bg, side), at.x + dx, at.y));
+}
+
+const FLECK: Surface = { kind: 'glow', glow: 1.2 };
+const FLAKE: Surface = { kind: 'glow', glow: 0 };
+
 /** Dust through the windows, lit pollen and snow. All movement is independent of gameplay RNG. */
 export function drawAtmosphere(gfx: Gfx, bg: BattleBg, frame: number): void {
   const snow = bg === 'snow' || bg === 'summit';
+  gfx.surface(snow ? FLAKE : FLECK, () => drawFlecks(gfx, bg, frame, snow));
+}
+
+function drawFlecks(gfx: Gfx, bg: BattleBg, frame: number, snow: boolean): void {
   const lake = bg === 'water';
   const color = bg === 'cave' ? '#7be9ff' : snow ? '#ecffff' : '#fff8a9';
-  if (lake) {
+  if (lake && !gfx.lit) {
     // Shear every other band of the reflection. Keep the reeds on the near bank rooted.
     const water = backdrop(bg);
     for (let y = 50; y < FIELD_H; y += 3) {

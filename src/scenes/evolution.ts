@@ -1,7 +1,7 @@
 /** Evolution sequence: white silhouettes alternate with an accelerating rhythm; B cancels. */
 import { creatureSprite } from '../art';
 import { type Bitmap, createBitmap, getPixel, setPixel } from '../core/bitmap';
-import type { GameContext, Gfx, Scene } from '../core/contracts';
+import type { GameContext, Gfx, Scene, Surface } from '../core/contracts';
 import { displayName, evolve, movesLearnedAt } from '../creature';
 import { getSpecies } from '../data';
 import { COLORS } from '../engine/gfx';
@@ -10,9 +10,13 @@ import { markCaught } from '../state';
 import { learnMoveFlow } from '../ui/screens';
 import { clamp01, drawCentered, fillEllipse, hash01, lazy, sparkle, withAlpha } from './fx';
 import { morningValley } from './alvenland';
+import { drawView } from './panorama';
 
 const CX = 120;
 const CY = 58;
+const WATER_LINE = 87;
+const SHINING: Surface = { kind: 'glow', glow: 0.7 };
+const CREATURE: Surface = { kind: 'creature', stand: CY + 24, glow: 0.4 };
 
 type Phase = 'idle' | 'morph' | 'cancel' | 'reveal' | 'done';
 
@@ -100,13 +104,25 @@ class EvolutionScene implements Scene {
   }
 
   render(gfx: Gfx, g: GameContext): void {
-    gfx.drawBitmap(background(), 0, 0);
+    gfx.world({ mood: 'night', camX: 0, camY: 0, clock: g.frame, horizon: WATER_LINE }, () => this.drawStage(gfx, g));
+    this.drawDialog(gfx, g.frame);
+    if (this.phase === 'reveal') gfx.overlay('#ffffff', 1 - this.t / this.timing.settle);
+  }
+
+  private drawStage(gfx: Gfx, g: GameContext): void {
+    drawView(gfx, background(), WATER_LINE);
     const { whiten, morph, settle } = this.timing;
     const intensity =
       this.phase === 'morph' ? clamp01(this.t / (whiten + morph)) : this.phase === 'reveal' ? 1 - this.t / settle : 0;
-    this.drawRays(gfx, g.frame, intensity);
+    gfx.light({ x: CX, y: CY + 32, z: 32, radius: 110, color: '#7fe8ff', power: 0.35 + intensity * 1.3 });
+    gfx.surface({ kind: 'painted' }, () => this.drawRays(gfx, g.frame, intensity));
+    gfx.surface(SHINING, () => this.drawStarsAndRipples(gfx, g.frame));
+    this.drawForm(gfx, intensity);
+  }
+
+  private drawStarsAndRipples(gfx: Gfx, frame: number): void {
     for (let i = 0; i < 60; i++) {
-      const twinkle = Math.sin(g.frame / 22 + i * 3.4);
+      const twinkle = Math.sin(frame / 22 + i * 3.4);
       const x = hash01(i + 809) * 240;
       const y = hash01(i + 239) * 51;
       if (twinkle > 0.9 && i % 3 === 0) sparkle(gfx, x, y, 1, '#80dafa');
@@ -114,38 +130,44 @@ class EvolutionScene implements Scene {
     }
     // Ripples spread beneath the levitating creature.
     for (let i = 0; i < 3; i++) {
-      const t = ((g.frame + i * 36) % 108) / 108;
+      const t = ((frame + i * 36) % 108) / 108;
       const width = 12 + 51 * t;
       fillEllipse(gfx, CX, CY + 34, width, width / 6, withAlpha('#75f2ff', 0.72 * (1 - t)));
       fillEllipse(gfx, CX, CY + 34, width - 2, width / 6 - 1, withAlpha('#124578', 0.95 * (1 - t)));
     }
 
+  }
+
+  private drawForm(gfx: Gfx, intensity: number): void {
+    const { whiten, morph, settle } = this.timing;
+    const wildling = (b: Bitmap) => gfx.surface(CREATURE, () => drawCentered(gfx, b, CX, CY));
+    const silhouette = (b: Bitmap, alpha = 1) => gfx.surface(SHINING, () => drawCentered(gfx, b, CX, CY, { tint: '#ffffff', alpha }));
     switch (this.phase) {
       case 'idle':
-        drawCentered(gfx, this.from, CX, CY);
+        wildling(this.from);
         break;
       case 'done':
-        drawCentered(gfx, this.showNew ? this.to : this.from, CX, CY);
+        wildling(this.showNew ? this.to : this.from);
         break;
       case 'morph': {
         if (this.t < whiten) {
-          drawCentered(gfx, this.from, CX, CY);
-          drawCentered(gfx, this.from, CX, CY, { tint: '#ffffff', alpha: this.t / whiten });
+          wildling(this.from);
+          silhouette(this.from, this.t / whiten);
         } else {
           const n = this.t - whiten;
           const showNew = Math.floor(morphPhase(n, morph)) % 2 === 1;
-          drawCentered(gfx, showNew ? this.to : this.from, CX, CY, { tint: '#ffffff' });
+          silhouette(showNew ? this.to : this.from);
         }
-        this.drawConverging(gfx, this.t, intensity);
+        gfx.surface(SHINING, () => this.drawConverging(gfx, this.t, intensity));
         break;
       }
       case 'cancel':
-        drawCentered(gfx, this.from, CX, CY);
-        drawCentered(gfx, this.from, CX, CY, { tint: '#ffffff', alpha: 1 - this.t / settle });
+        wildling(this.from);
+        silhouette(this.from, 1 - this.t / settle);
         break;
       case 'reveal': {
         const p = this.t / settle;
-        drawCentered(gfx, this.to, CX, CY);
+        wildling(this.to);
         for (let i = 0; i < 16; i++) {
           const a = (i / 16) * Math.PI * 2;
           const r = 12 + p * 90;
@@ -154,8 +176,6 @@ class EvolutionScene implements Scene {
         break;
       }
     }
-    this.drawDialog(gfx, g.frame);
-    if (this.phase === 'reveal') gfx.overlay('#ffffff', 1 - this.t / settle);
   }
 
   /** The dialog window stays on screen; while morphing it says what is happening and that B stops it. */

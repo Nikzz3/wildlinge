@@ -2,6 +2,11 @@
 
 Additive changes to `src/core/*` after the initial contracts, newest first.
 
+## Lit renderer
+
+- `Gfx` gained `lit`, `world`, `surface`, `light` and `effect`, with the types `Stage`, `Surface`,
+  `SurfaceKind` and `Light`. The flat renderer only runs their callbacks. See "Light" in `DESIGN.md`.
+
 ## Autosave
 
 - `Scene.canAutosave?(): boolean`: new optional method. The engine autosaves every 2 minutes of
