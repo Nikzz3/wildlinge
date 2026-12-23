@@ -13,6 +13,8 @@ const PLAYER_NAMES = ['Kai', 'Mia', 'Noah', 'Lea'] as const;
 const RIVAL_NAMES = ['Lio', 'Ben', 'Finn', 'Timo'] as const;
 const OWN_NAME = 'EIGENER NAME';
 const STAGE_FLOOR = 112;
+/** Backdrop row where the grassy shelf begins. */
+const SHELF = 132;
 /** Where the full-body figures stand (a little in front of the text window). */
 const FIGURE_FLOOR = 106;
 
@@ -68,8 +70,15 @@ class IntroStage implements Scene {
   update(): void {}
 
   render(gfx: Gfx, g: GameContext): void {
-    gfx.drawBitmap(backdrop(), 0, -44);
-    this.drawPollen(gfx, g.frame);
+    gfx.world({ mood: 'morning', camX: 0, camY: 0, clock: g.frame, horizon: SHELF - 44 }, () => this.drawStage(gfx, g.frame));
+    // The text window stays in place between messages so the figures always stand in front of it.
+    gfx.drawWindow(0, STAGE_FLOOR, 240, 160 - STAGE_FLOOR);
+  }
+
+  private drawStage(gfx: Gfx, frame: number): void {
+    gfx.surface({ kind: 'painted' }, () => gfx.drawBitmap(backdrop(), 0, -44, { src: { x: 0, y: 0, w: 240, h: SHELF } }));
+    gfx.surface({ kind: 'ground' }, () => gfx.drawBitmap(backdrop(), 0, SHELF - 44, { src: { x: 0, y: SHELF, w: 240, h: 160 - SHELF } }));
+    gfx.surface({ kind: 'glow', glow: 1 }, () => this.drawPollen(gfx, frame));
     for (const a of [this.prof, this.rival, this.player, this.walker, this.mon]) this.drawActor(gfx, a);
     if (this.crystal.visible) drawBottom(gfx, icon('crystal_throw'), this.crystal.x, this.crystal.y + 6);
     if (this.burst >= 0 && this.burst < 1) {
@@ -80,8 +89,6 @@ class IntroStage implements Scene {
         sparkle(gfx, this.mon.x + Math.cos(a) * r * 1.3, this.mon.bottom - 22 + Math.sin(a) * r * 1.3, 2, '#f8d878');
       }
     }
-    // The text window stays in place between messages so the figures always stand in front of it.
-    gfx.drawWindow(0, STAGE_FLOOR, 240, 160 - STAGE_FLOOR);
   }
 
   private drawPollen(gfx: Gfx, frame: number): void {
@@ -94,12 +101,13 @@ class IntroStage implements Scene {
 
   private drawActor(gfx: Gfx, a: Actor): void {
     if (!a.visible || a.alpha <= 0) return;
-    if (a.shadow) {
+    if (a.shadow && !gfx.lit) {
       const w = a.bmp.w * a.scale;
       fillEllipse(gfx, a.x + 4, a.bottom - 1, w * 0.46, Math.max(1, a.scale * 3), withAlpha('#164d4b', 0.32 * a.alpha));
       fillEllipse(gfx, a.x, a.bottom - 1, w * 0.28, Math.max(1, a.scale), withAlpha('#10253d', 0.46 * a.alpha));
     }
-    drawBottom(gfx, a.bmp, a.x, a.bottom, { scale: a.scale, alpha: a.alpha });
+    const wild = a === this.mon;
+    gfx.surface({ kind: wild ? 'creature' : 'figure', stand: a.bottom - 1, cast: 'sheet', glow: 0 }, () => drawBottom(gfx, a.bmp, a.x, a.bottom, { scale: a.scale, alpha: a.alpha }));
     if (a.tint) drawBottom(gfx, a.bmp, a.x, a.bottom, { scale: a.scale, tint: a.tint, alpha: a.alpha });
   }
 }

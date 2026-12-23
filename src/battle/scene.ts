@@ -5,13 +5,14 @@
  */
 import { creatureSprite, crystalThrowIcon, playerBackPortrait, trainerPortrait } from '../art';
 import { type Bitmap, createBitmap, setPixel } from '../core/bitmap';
-import type { BattleSetup, GameContext, Gfx, Scene, Side } from '../core/contracts';
+import type { BattleSetup, GameContext, Gfx, Scene, Side, Surface } from '../core/contracts';
 import { createRng, type Rng } from '../core/rng';
 import type { Creature, MoveSlot } from '../core/types';
 import { displayName, expProgress, maxHp } from '../creature';
+import { getSpecies } from '../data';
 import { TextBox } from '../engine/ui';
 import { fmt } from '../state';
-import { backdrop, drawAtmosphere, platform, platformPos } from './ui/backdrop';
+import { battleStage, drawAtmosphere, drawBackdrop, drawPlatform } from './ui/backdrop';
 import type { Effect } from './ui/effects';
 import { drawEnemyHud, drawLevelUp, drawPartyBalls, drawPlayerHud, type LevelUpView, type ShadowMon } from './ui/hud';
 import { ANCHOR, BOX_Y } from './ui/layout';
@@ -92,6 +93,14 @@ function castShadow(sprite: Bitmap): CastShadow {
   return shadow;
 }
 
+/** Fire, spark and light Wildlinge glow a little from within. */
+function emberOf(species: string): { color: string; glow: number } | null {
+  const { types } = getSpecies(species);
+  if (types.includes('fire' as never)) return { color: '#ff8a3c', glow: 0.45 };
+  if (types.includes('light' as never)) return { color: '#ffe9a0', glow: 0.4 };
+  return types.includes('spark' as never) ? { color: '#ffe060', glow: 0.4 } : null;
+}
+
 const AIRBORNE = new Set(['foehngeier', 'sturmdohle', 'laervli', 'firngeist', 'wyssli', 'edelwyss', 'lindglut']);
 
 function freshMon(): MonView {
@@ -127,6 +136,8 @@ export class BattleScene implements Scene {
   readonly balls: { visible: Record<Side, boolean>; dx: number } = { visible: { player: false, enemy: false }, dx: 0 };
   /** Thrown crystal; itemId picks its color (send-outs use the plain Fangkristall). */
   crystal: { x: number; y: number; tint: string | null; itemId: string } | null = null;
+  /** Where the crystal was one frame ago, for its trail. */
+  private crystalWas: { x: number; y: number } | null = null;
   /** The message box shows the "press A" arrow (final confirmation before the battle closes). */
   awaitingA = false;
   effects: Effect[] = [];
@@ -336,21 +347,21 @@ export class BattleScene implements Scene {
   }
 
   render(gfx: Gfx, g: GameContext): void {
-    gfx.drawBitmap(backdrop(this.setup.background), 0, 0);
-    if (this.anims) drawAtmosphere(gfx, this.setup.background, g.frame);
     const shaking = this.shakeLeft > 0;
     const sx = shaking ? (this.shakeLeft % 4 < 2 ? -this.shakeAmp : this.shakeAmp) : 0;
     const sy = shaking && this.shakeLeft % 3 === 0 ? 1 : 0;
-    gfx.translated(sx, sy, () => {
-      this.drawSide(gfx, 'enemy');
-      this.drawSide(gfx, 'player');
-      if (this.crystal) {
-        const c = this.crystal;
-        gfx.drawBitmap(crystalThrowIcon(c.itemId), c.x - 6, c.y - 6, { tint: c.tint ?? undefined });
-      }
-      for (const e of this.effects) e.render(gfx);
-      this.drawHuds(gfx);
+    const bg = this.setup.background;
+    gfx.world(battleStage(bg, g.frame), () => {
+      drawBackdrop(gfx, bg, g.frame);
+      if (this.anims) drawAtmosphere(gfx, bg, g.frame);
+      gfx.translated(sx, sy, () => {
+        this.drawSide(gfx, 'enemy');
+        this.drawSide(gfx, 'player');
+        this.drawCrystal(gfx);
+        for (const e of this.effects) e.render(gfx);
+      });
     });
+    gfx.translated(sx, sy, () => this.drawHuds(gfx));
     drawBottom(gfx, g, this);
     if (this.levelUp) drawLevelUp(gfx, this.levelUp);
     if (this.flash.alpha > 0) gfx.fillRect(0, 0, 240, BOX_Y, withAlpha(this.flash.color, this.flash.alpha));
@@ -361,17 +372,30 @@ export class BattleScene implements Scene {
     }
   }
 
+  /** The thrown crystal lights its way. */
+  private drawCrystal(gfx: Gfx): void {
+    const c = this.crystal;
+    const last = this.crystalWas;
+    this.crystalWas = c ? { x: c.x, y: c.y } : null;
+    if (!c) return;
+    const draw = () => gfx.drawBitmap(crystalThrowIcon(c.itemId), c.x - 6, c.y - 6, { tint: c.tint ?? undefined });
+    const [vx, vy] = last ? [c.x - last.x, c.y - last.y] : [0, 0];
+    if (Math.hypot(vx, vy) > 1.5) gfx.effect(vx, vy, draw);
+    else gfx.surface({ kind: 'crystal', glow: 0.5 }, draw);
+    if (!c.tint) gfx.light({ x: c.x, y: c.y + 14, z: 14, radius: 46, color: '#7fe8ff', power: 0.8 });
+  }
+
   private drawSide(gfx: Gfx, side: Side): void {
     const dx = this.layerDx[side];
-    const pp = platformPos(side);
-    gfx.drawBitmap(platform(this.setup.background, side), pp.x + dx, pp.y);
+    drawPlatform(gfx, this.setup.background, side, dx);
     const a = ANCHOR[side];
+    const stand = side === 'enemy' ? a.y - 2 : BOX_Y - 5;
     const shadowY = side === 'enemy' ? a.y - 3 : BOX_Y - 5;
     const t = this.trainers[side];
     if (t?.visible) {
       const x = a.x - t.bitmap.w / 2 + dx + t.dx;
-      gfx.drawBitmap(castShadow(t.bitmap).bitmap, x, shadowY);
-      gfx.drawBitmap(t.bitmap, x, a.y - t.bitmap.h);
+      if (!gfx.lit) gfx.drawBitmap(castShadow(t.bitmap).bitmap, x, shadowY);
+      gfx.surface({ kind: 'figure', stand, cast: 'sheet' }, () => gfx.drawBitmap(t.bitmap, x, a.y - t.bitmap.h));
     }
     const m = this.mons[side];
     if (!m.species || m.hidden || m.alpha <= 0 || m.scale <= 0) return;
@@ -386,8 +410,12 @@ export class BattleScene implements Scene {
     // Fade to zero when the last visible row sinks past this side's clip line.
     const depth = Math.max(1, shadow.height + ground - a.y);
     const shadowAlpha = m.alpha * Math.max(0, 1 - Math.round(m.sink) / depth);
-    gfx.drawBitmap(shadow.bitmap, x, shadowY, { scale: m.scale, alpha: shadowAlpha });
-    gfx.clipped(0, 0, 240, ground, () => {
+    if (!gfx.lit) gfx.drawBitmap(shadow.bitmap, x, shadowY, { scale: m.scale, alpha: shadowAlpha });
+    const fire = emberOf(m.species);
+    if (fire && !m.tint) gfx.light({ x: a.x + dx + m.dx, y: stand + 6, z: h * 0.45, radius: 58, color: fire.color, power: fire.glow * 0.5 * m.alpha });
+    // a silhouette of pure light shines, a living Wildling is lit
+    const surface: Surface = m.tint ? { kind: 'glow', glow: 0.35, stand } : { kind: 'creature', stand: stand + Math.max(0, m.dy), cast: 'sheet', glow: fire?.glow ?? 0 };
+    gfx.surface(surface, () => gfx.clipped(0, 0, 240, ground, () => {
       const idle = this.anims && m.scale === 1 && !m.tint && !m.sink && !m.dx && !m.dy;
       const breath = Math.sin(this.g.frame / (side === 'enemy' ? 18 : 21));
       if (idle && airborne) {
@@ -400,7 +428,7 @@ export class BattleScene implements Scene {
       } else {
         gfx.drawBitmap(sprite, x, y, { scale: m.scale, alpha: m.alpha, tint: m.tint ?? undefined });
       }
-    });
+    }));
   }
 
   private drawHuds(gfx: Gfx): void {

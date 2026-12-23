@@ -43,7 +43,10 @@ class GlowScene implements Scene {
     const t = Math.min(1, (g.frame - this.start) / 40);
     const flicker = 0.9 + 0.1 * Math.sin(g.frame / 5);
     // The three braziers are four tiles above the player on the summit stage.
-    for (const x of [104, 120, 136]) drawHalo(gfx, x, 14, t * flicker);
+    for (const x of [104, 120, 136]) {
+      drawHalo(gfx, x, 14, t * flicker);
+      gfx.light({ x, y: 24, z: 10, radius: 190, color: '#ff8a30', power: t * flicker });
+    }
     for (let i = 0; i < 36; i++) {
       const age = ((g.frame + i * 37) % 99) / 99;
       const x = 120 + Math.cos(i * 17) * (12 + age * 106);

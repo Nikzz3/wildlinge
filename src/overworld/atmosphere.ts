@@ -1,7 +1,7 @@
 /** Light and weather are visual only. All motion derives from the game clock. */
 import { canvas, hash } from '../art/world-palette';
 import { type Bitmap, setPixel } from '../core/bitmap';
-import type { Gfx } from '../core/contracts';
+import type { Gfx, Surface } from '../core/contracts';
 import { TILE } from './actor';
 import type { MapModel } from './map-model';
 
@@ -62,14 +62,23 @@ const edges = vignette();
 const daylight = sunlight();
 const panes = windowLight();
 
+/** Embers, pollen, glints: bright enough to bloom. */
+const SPARK: Surface = { kind: 'glow', glow: 1.6 };
+
 export function drawWindowLight(gfx: Gfx, x: number, y: number): void {
+  if (gfx.lit) return; // the light falls through the panes by itself
   gfx.drawBitmap(panes, x + 3, y + 6);
   gfx.drawBitmap(glow, x - 22, y - 22, { tint: '#fff1a9', alpha: 0.62 });
 }
 
 export function drawCrystalLight(gfx: Gfx, x: number, y: number, clock: number, fire: boolean): void {
   const a = Math.sin(clock / (fire ? 6 : 35));
-  gfx.drawBitmap(glow, x - 22, y - 23, { tint: fire ? '#ff9b36' : '#55eaff', alpha: 0.61 + a * 0.14 });
+  gfx.light({ x: x + 8, y: y + 14, z: fire ? 10 : 6, radius: fire ? 76 : 46, color: fire ? '#ff8a30' : '#3cc8ff', power: (fire ? 0.75 : 1.15) + a * 0.15 });
+  if (!gfx.lit) gfx.drawBitmap(glow, x - 22, y - 23, { tint: fire ? '#ff9b36' : '#55eaff', alpha: 0.61 + a * 0.14 });
+  gfx.surface(SPARK, () => drawSparks(gfx, x, y, clock, fire, a));
+}
+
+function drawSparks(gfx: Gfx, x: number, y: number, clock: number, fire: boolean, a: number): void {
   if (fire) {
     for (let i = 0; i < 5; i++) {
       const age = (clock + i * 12) % 60;
@@ -86,6 +95,14 @@ export function drawAtmosphere(gfx: Gfx, model: MapModel, camX: number, camY: nu
   const forest = model.id === 'fluesterwald';
   const cave = model.def.kind === 'cave';
   const snow = model.base === 'snow' || (model.id === 'pfad_4' && camY < 11 * TILE);
+  if (!gfx.lit) drawPaintedLight(gfx, camX, camY, clock, indoor, forest, cave, snow);
+  if (indoor) return;
+  // Two depths of drifting snow or pollen. Wrap outside the viewport.
+  gfx.surface(snow ? { kind: 'glow', glow: 0 } : SPARK, () => drawFlecks(gfx, camX, camY, clock, forest, cave, snow));
+}
+
+/** Tint, sunlight sheet and vignette of the flat renderer. */
+function drawPaintedLight(gfx: Gfx, camX: number, camY: number, clock: number, indoor: boolean, forest: boolean, cave: boolean, snow: boolean): void {
   if (cave) gfx.overlay('#15123c', 0.14);
   else if (forest) gfx.overlay('#082863', 0.16);
   if (!indoor && !cave) {
@@ -96,8 +113,9 @@ export function drawAtmosphere(gfx: Gfx, model: MapModel, camX: number, camY: nu
         gfx.drawBitmap(daylight, x, y, { alpha: forest ? 1 : snow ? 0.41 : 0.67 });
   }
   gfx.drawBitmap(edges, 0, 0, { alpha: cave ? 1 : forest ? 0.85 : 0.52 });
-  if (indoor) return;
-  // Two depths of drifting snow or pollen. Wrap outside the viewport.
+}
+
+function drawFlecks(gfx: Gfx, camX: number, camY: number, clock: number, forest: boolean, cave: boolean, snow: boolean): void {
   const count = snow ? 55 : forest ? 24 : cave ? 14 : 10;
   for (let i = 0; i < count; i++) {
     const speed = 0.5 + hash(i, 27);

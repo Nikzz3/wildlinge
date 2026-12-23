@@ -1,6 +1,7 @@
 /** Interfaces between engine, UI, audio, overworld, world scripts and battle. */
 import type { Bitmap } from './bitmap';
 import type { Rng } from './rng';
+import type { MoodId } from '../render/moods';
 import type { TileId } from './tiles-meta';
 import type {
   BattleBg, BattleOutcome, BattleStat, BuildingStyle, CharSpriteId, Creature, Dir, JingleId, MusicId, SaveData,
@@ -45,7 +46,65 @@ export interface DrawOpts {
   tint?: string;
 }
 
+/** What something is made of, as far as light is concerned (see src/render/surface.ts). */
+export type SurfaceKind =
+  | 'ground' | 'water' | 'snow' | 'floor' | 'painted' | 'glow'
+  | 'object' | 'figure' | 'creature' | 'building' | 'foliage' | 'crystal' | 'metal' | 'stone';
+
+export interface Surface {
+  kind: SurfaceKind;
+  /** Screen y of the ground line an upright thing stands on. Pixels above it are that high above the ground. */
+  stand?: number;
+  /** Upright: greatest height in px. Flat: height of the surface above the ground. */
+  height?: number;
+  /** 'sheet' = the picture's outline falls on the ground; { depth, height } = a box this deep and this high. */
+  cast?: 'sheet' | { depth: number; height: number };
+  /** Light given off: scales the bright spots of the art, or everything for kind 'glow'. */
+  glow?: number;
+}
+
+/** The place being drawn, for the light. Coordinates are screen pixels. */
+export interface Stage {
+  mood: MoodId;
+  /** Map position of the screen's top-left corner; anchors clouds, ripples and haze to the ground. */
+  camX: number;
+  camY: number;
+  clock: number;
+  /** Sunlit window panes: centre x, screen y of the wall's foot. */
+  windows?: readonly { x: number; y: number }[];
+  /** Side view (battle, panorama): the ground starts at this row, everything above is distance and sky. */
+  horizon?: number;
+  /** Side view: bright spot in the sky that light shafts come from. */
+  glare?: { x: number; y: number };
+}
+
+export interface Light {
+  x: number;
+  /** Ground line below the light. */
+  y: number;
+  /** Height above the ground. */
+  z?: number;
+  radius: number;
+  color: string;
+  /** 1 = as bright as daylight at its centre. */
+  power: number;
+}
+
+/**
+ * Drawing. Two renderers implement it: the flat one (Canvas 2D, exactly the calls below) and the lit one (WebGL 2),
+ * which also uses the hints world/surface/light/effect. On the flat renderer those only run their callback.
+ */
 export interface Gfx {
+  /** The lit renderer is running: it draws shadows, glows, haze and reflections itself, so skip painted ones. */
+  readonly lit: boolean;
+  /** Everything fn draws belongs to the place and is lit. It replaces what was drawn before; later calls lie on top, unlit. */
+  world(stage: Stage, fn: () => void): void;
+  /** Surface of what fn draws (inside world). */
+  surface(surface: Surface, fn: () => void): void;
+  /** Adds a lamp to this frame's world (scenes above the world may add some, too). */
+  light(light: Light): void;
+  /** fn draws a glowing effect moving by (vx, vy) px per frame: bright, blooming, blurred along its motion. */
+  effect(vx: number, vy: number, fn: () => void): void;
   readonly width: number; // 240
   readonly height: number; // 160
   /** Height of one text line in pixels (16). Glyphs are ~11px tall incl. descenders. */

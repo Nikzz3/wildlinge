@@ -1,7 +1,7 @@
 /** Light and motion over the valley, shared by the title and finale. */
 import { hikerFigure } from '../art/characters';
-import { createBitmap, parseColor, scaleNearest, setPixel } from '../core/bitmap';
-import type { Gfx } from '../core/contracts';
+import { type Bitmap, createBitmap, parseColor, scaleNearest, setPixel } from '../core/bitmap';
+import type { Gfx, Stage, Surface } from '../core/contracts';
 import { alvenland, onRidge, SHORE, shorePines, SUMMIT } from './alvenland';
 import { hash01, lazy, sparkle, withAlpha } from './fx';
 
@@ -26,12 +26,30 @@ const halo = lazy(() => {
   return b;
 });
 
+/** Light of the evening picture; `raised` = pixels the scene moved it up. */
+export const eveningStage = (clock: number, raised = 0): Stage => ({
+  mood: 'picture', camX: 0, camY: 0, clock, horizon: SHORE - raised, glare: { x: SUMMIT.x, y: 87 - raised },
+});
+
+const SPARK: Surface = { kind: 'glow', glow: 1.3 };
+const PICTURE: Surface = { kind: 'painted' };
+
+/** A painted view: the land as it is, its lake as moving water. */
+export function drawView(gfx: Gfx, view: Bitmap, shore: number, dy = 0): void {
+  gfx.surface(PICTURE, () => gfx.drawBitmap(view, 0, dy, { src: { x: 0, y: 0, w: view.w, h: shore } }));
+  gfx.surface({ kind: 'water' }, () => gfx.drawBitmap(view, 0, dy + shore, { src: { x: 0, y: shore, w: view.w, h: view.h - shore } }));
+}
+
 export function drawHalo(gfx: Gfx, x: number, y: number, strength: number): void {
   gfx.drawBitmap(halo(), x - 66, y - 66, { alpha: Math.min(1, strength) });
 }
 
 export function drawPanoramaBack(gfx: Gfx, frame: number, { glow = 1 } = {}): void {
-  gfx.drawBitmap(valley(), 0, 0);
+  drawView(gfx, valley(), SHORE);
+  gfx.surface(SPARK, () => drawEveningLights(gfx, frame, glow));
+}
+
+function drawEveningLights(gfx: Gfx, frame: number, glow: number): void {
   for (let i = 0; i < 66; i++) {
     const x = hash01(i * 3 + 1) * 240;
     const y = hash01(i * 3 + 2) ** 1.4 * 55;
@@ -40,7 +58,7 @@ export function drawPanoramaBack(gfx: Gfx, frame: number, { glow = 1 } = {}): vo
     else gfx.fillRect(x, y, 1, 1, withAlpha('#fffbe9', (1 - y / 68) * (0.64 + 0.36 * tw)));
   }
   const pulse = Math.sin(frame / 31);
-  drawHalo(gfx, SUMMIT.x, 75, glow * (0.78 + pulse * 0.18));
+  gfx.surface(PICTURE, () => drawHalo(gfx, SUMMIT.x, 75, glow * (gfx.lit ? 0.5 : 0.78) + pulse * 0.18 * glow));
   // Short, horizontal facets flicker along the reflection. Wider and slower at the near shore.
   for (let i = 0; i < 50; i++) {
     const depth = hash01(400 + i);
@@ -59,7 +77,11 @@ export function drawPanoramaBack(gfx: Gfx, frame: number, { glow = 1 } = {}): vo
 }
 
 export function drawPanoramaFront(gfx: Gfx, frame: number): void {
-  gfx.drawBitmap(foreground(), 0, 0);
+  gfx.surface(PICTURE, () => gfx.drawBitmap(foreground(), 0, 0));
+  gfx.surface(SPARK, () => drawFireflies(gfx, frame));
+}
+
+function drawFireflies(gfx: Gfx, frame: number): void {
   for (let i = 0; i < 27; i++) {
     const x = hash01(i + 873) * 240 + Math.sin(frame / 78 + i) * 5;
     const y = 155 - hash01(i + 854) * 56 + Math.sin(frame / 51 + i) * 3;
@@ -87,11 +109,13 @@ const lookout = lazy(() => {
 
 /** After the second badge the two friends watch the sun set over Seewil. */
 export function drawLookout(gfx: Gfx, frame: number): void {
-  gfx.translated(0, -36, () => {
-    drawPanoramaBack(gfx, frame);
-    drawPanoramaFront(gfx, frame);
+  gfx.world(eveningStage(frame, 36), () => {
+    gfx.translated(0, -36, () => {
+      drawPanoramaBack(gfx, frame);
+      drawPanoramaFront(gfx, frame);
+    });
+    gfx.surface(PICTURE, () => gfx.drawBitmap(lookout(), 0, 0));
   });
-  gfx.drawBitmap(lookout(), 0, 0);
 }
 
 const FLAME_LAYERS = [
@@ -102,6 +126,11 @@ const FLAME_LAYERS = [
 
 /** Flickering pixel flame (the Alpenglut itself) standing on (x, baseY). */
 export function drawFlame(gfx: Gfx, x: number, baseY: number, size: number, frame: number): void {
+  gfx.light({ x, y: baseY + 8, z: 16 * size, radius: 90 * size, color: '#ff8a30', power: 0.9 });
+  gfx.surface({ kind: 'glow', glow: 0.35 }, () => drawTongues(gfx, x, baseY, size, frame));
+}
+
+function drawTongues(gfx: Gfx, x: number, baseY: number, size: number, frame: number): void {
   const maxW = 9 * size;
   const height = 28 * size;
   for (const layer of FLAME_LAYERS) {

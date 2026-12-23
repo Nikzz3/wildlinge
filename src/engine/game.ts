@@ -5,7 +5,8 @@ import { createRng, type Rng } from '../core/rng';
 import type { SaveData } from '../core/types';
 import { newGameState } from '../state';
 import { START } from '../world';
-import { CanvasGfx, SCREEN_H, SCREEN_W } from './gfx';
+import { createRenderer, type GfxChoice } from '../render/lit-gfx';
+import { type Renderer, SCREEN_H, SCREEN_W } from './gfx';
 import { KeyboardInput } from './input';
 import { createStorage, type Storage } from './storage';
 import { createUi } from './ui';
@@ -29,6 +30,8 @@ export interface GameOptions {
   /** No rAF loop; frames are advanced via step() (debug API). */
   manual: boolean;
   seed: number;
+  /** Which renderer to use: 'auto' lights the world where WebGL 2 is available. */
+  gfx: GfxChoice;
 }
 
 export class Game implements GameContext {
@@ -38,7 +41,7 @@ export class Game implements GameContext {
   readonly rng: Rng;
   readonly testMode: boolean;
   readonly manual: boolean;
-  readonly gfx: CanvasGfx;
+  readonly gfx: Renderer;
   readonly errors: string[] = [];
   state: SaveData = newGameState(START);
   frame = 0;
@@ -52,15 +55,12 @@ export class Game implements GameContext {
   private persisted: SaveData | null = null;
   private saveIconAt = -SAVE_ICON_FRAMES;
 
-  constructor(
-    private readonly canvas: HTMLCanvasElement,
-    opts: GameOptions,
-  ) {
+  constructor(canvas: HTMLCanvasElement, opts: GameOptions) {
     this.testMode = opts.testMode;
     this.manual = opts.manual;
     this.rng = createRng(opts.seed);
     this.storage = createStorage(opts.testMode);
-    this.gfx = new CanvasGfx(canvas.getContext('2d')!);
+    this.gfx = createRenderer(canvas, opts.gfx);
     this.ui = createUi(() => this);
     this.input.attach(window);
     this.input.onFirstInput = () => this.audio.unlock();
@@ -246,6 +246,13 @@ export class Game implements GameContext {
   }
 
   render(): void {
+    this.drawFrame();
+    if (this.gfx.present()) return;
+    this.drawFrame();
+    this.gfx.present();
+  }
+
+  private drawFrame(): void {
     const g = this.gfx;
     let from = this.scenes.length - 1;
     while (from > 0 && this.scenes[from]!.overlay) from--;
@@ -289,6 +296,7 @@ export class Game implements GameContext {
     let last = performance.now();
     let acc = 0;
     const loop = (now: number) => {
+      this.gfx.pace(now - last);
       acc += Math.min(250, now - last);
       last = now;
       let ticks = 0;
@@ -305,7 +313,7 @@ export class Game implements GameContext {
 
   private fitCanvas(): void {
     const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / SCREEN_W, window.innerHeight / SCREEN_H)));
-    this.canvas.style.setProperty('--scale', String(scale));
+    document.documentElement.style.setProperty('--scale', String(scale));
     const keys = document.querySelector<HTMLElement>('.keys');
     if (keys) keys.hidden = window.innerHeight - SCREEN_H * scale < 94 || window.innerWidth < 520;
   }

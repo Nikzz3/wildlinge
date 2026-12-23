@@ -1,16 +1,20 @@
 /** Playwright harness: launches the built game (dist/) in headless Chromium and exposes helpers. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import { GPU_ARGS } from './capture.mjs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /**
  * @param {{ query?: string, headless?: boolean }} [opts] query defaults to 'test=1&manual=1'
+ * E2E_GFX=0…3 lights the world in every scenario, on the real GPU (Linux); without it software browsers draw it flat.
  * run(code): evaluates an async function body in the page (window.__game is available as __game) and returns its result.
  * shot(file): screenshot of the 240x160 canvas at 3x.
  */
 export async function launch({ query = 'test=1&manual=1', headless = true } = {}) {
-  const browser = await chromium.launch({ headless });
+  const level = process.env.E2E_GFX;
+  if (level && !query.includes('gfx=')) query += `&gfx=${level}`;
+  const browser = await chromium.launch(level ? { headless, channel: 'chromium', args: GPU_ARGS } : { headless });
   const context = await browser.newContext({ viewport: { width: 720, height: 480 }, bypassCSP: true });
   const page = await context.newPage();
   const errors = [];

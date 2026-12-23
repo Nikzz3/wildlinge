@@ -8,7 +8,7 @@ import { COLORS } from '../engine/gfx';
 import { fmt, playTime } from '../state';
 import { clamp01, drawBottom, easeOut } from './fx';
 import { drawWord, endLogo, titleLogo } from './logo';
-import { FOREGROUND, SUMMIT, drawFlame, drawPanoramaBack, drawPanoramaFront } from './panorama';
+import { FOREGROUND, SUMMIT, drawFlame, drawPanoramaBack, drawPanoramaFront, eveningStage } from './panorama';
 
 const EPILOGUE = [
   'Auf dem Gipfelhorn lodert die Alpenglut wieder hell und warm.\fAm Abend glühen die Berge rotgolden wie seit jeher.',
@@ -129,17 +129,21 @@ class CreditsScene implements Scene {
     const f = g.frame;
     if (this.phase === 'flame') {
       // raised so the peak stays visible above the epilogue text box
-      gfx.clear(FOREGROUND);
-      gfx.translated(0, -FLAME_RAISE, () => {
-        drawPanoramaBack(gfx, f, { glow: 1.6 });
-        drawFlame(gfx, SUMMIT.x, SUMMIT.y + 1, 1.2, f);
-        drawPanoramaFront(gfx, f);
+      gfx.world(eveningStage(f, FLAME_RAISE), () => {
+        gfx.surface({ kind: 'painted' }, () => gfx.fillRect(0, 0, gfx.width, gfx.height, FOREGROUND));
+        gfx.translated(0, -FLAME_RAISE, () => {
+          drawPanoramaBack(gfx, f, { glow: 1.6 });
+          drawFlame(gfx, SUMMIT.x, SUMMIT.y + 1, 1.2, f);
+          drawPanoramaFront(gfx, f);
+        });
       });
       return;
     }
-    drawPanoramaBack(gfx, f, { glow: 1.3 });
-    drawFlame(gfx, SUMMIT.x, SUMMIT.y + 1, 0.8, f);
-    drawPanoramaFront(gfx, f);
+    gfx.world(eveningStage(f), () => {
+      drawPanoramaBack(gfx, f, { glow: 1.3 });
+      drawFlame(gfx, SUMMIT.x, SUMMIT.y + 1, 0.8, f);
+      drawPanoramaFront(gfx, f);
+    });
     gfx.overlay('#0c0818', 0.6);
     if (this.phase === 'scroll') this.drawCredits(gfx);
     else if (this.phase === 'parade') this.drawParade(gfx);
