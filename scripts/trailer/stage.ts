@@ -164,7 +164,7 @@ const settle = () => new Promise<void>((resolve) => {
 
 let seed = 7;
 function boot(ctx: Ctx): Game {
-  const g = createGame(ctx.canvas, { testMode: false, manual: true, seed: seed++ * 7919 });
+  const g = createGame(ctx.canvas, { testMode: false, manual: true, seed: seed++ * 7919, gfx: 'flat' });
   Object.assign(g, { gfx: new WideGfx(ctx) });
   let music: unknown = null;
   Object.assign(g.audio, {
