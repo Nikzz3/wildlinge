@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { HELPERS, PT } from '../lib/playthrough.mjs';
 
 export const name = 'chapter 1: title → lab → Pfad 1 (wild, catch, trainers) → Kieselstadt (heal, shop) → Halle 1 → closing beat → Pfad 2 → save → WEITER';
-/** Synthesising the sound took about 40 % of the CPU. The area stories and all shorter scenarios keep it. */
+/** Synthesising the sound took about 30 % of the CPU. The area stories and all shorter scenarios keep it. */
 export const silent = true;
 
 /** The runner plays each starter in its own browser. */

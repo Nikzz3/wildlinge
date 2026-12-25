@@ -20,7 +20,7 @@ import { HELPERS, PT } from '../lib/playthrough.mjs';
 
 export const name =
   'chapter 3: Seewil → Pfad 3 (catch, 5 trainers) → Glimmerhöhle (catch, Godi, Lars, Fredi, Petra) → Funkenstadt (PC, Laden) → Funkenwerk (Bise) → Guggerli → Halle 3 (Zita) → Pfad 4';
-/** Synthesising the sound took about 40 % of the CPU. The area stories and all shorter scenarios keep it. */
+/** Synthesising the sound took about 30 % of the CPU. The area stories and all shorter scenarios keep it. */
 export const silent = true;
 
 /** The runner plays each starter in its own browser. */
