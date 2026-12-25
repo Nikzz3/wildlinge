@@ -208,10 +208,15 @@ export class CanvasGfx extends BaseGfx implements Renderer {
     const ctx = this.ctx;
     const alpha = opts.alpha ?? 1;
     if (alpha <= 0) return;
-    ctx.save();
-    ctx.globalAlpha *= alpha;
     const rx = Math.round(x);
     const ry = Math.round(y);
+    // most bitmaps are plain: saving the canvas state for each of them costs more than it looks
+    if (alpha === 1 && !opts.flipX) {
+      ctx.drawImage(surface, src.x, src.y, src.w, src.h, rx, ry, dw, dh);
+      return;
+    }
+    ctx.save();
+    ctx.globalAlpha *= alpha;
     if (opts.flipX) {
       ctx.translate(rx + dw, ry);
       ctx.scale(-1, 1);
