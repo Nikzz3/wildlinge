@@ -79,5 +79,5 @@ export async function fuzzSpots(h, spots, { seeds, frames }) {
     const errors = await h.allErrors();
     if (errors.length) throw new Error(`runtime errors after seed ${seed} from ${map}:\n${errors.join('\n')}`);
   }
-  console.log(`    ${results.map((r) => `seed ${r.seed} ${r.map}: ${r.scenes.join('/')} → ${r.stack.at(-1)} (${r.recoveryTaps} recovery steps)`).join('\n    ')}`);
+  h.log(`    ${results.map((r) => `seed ${r.seed} ${r.map}: ${r.scenes.join('/')} → ${r.stack.at(-1)} (${r.recoveryTaps} recovery steps)`).join('\n    ')}`);
 }
