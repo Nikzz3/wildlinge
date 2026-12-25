@@ -7,8 +7,9 @@ several workers has already been killed for lack of memory. Keep local work ligh
   matching scenarios in `scripts/e2e/`. The full suite runs in CI on every pull request; leave it to CI unless
   you are changing the harness itself.
 - **One heavy job at a time.** Heavy means the full e2e suite, `render-capture.mjs`, `render-bench.mjs` and any
-  video render. Check `free -m` and `uptime` first; below 4 GB available, or with a load above the core count,
-  wait for the other job.
+  video render. Start it with `flock /tmp/heavy-job.lock <command>`, which waits for its turn. Other projects
+  use the machine too, so check `free -m` and `uptime` first and hold off below 4 GB available or with a load
+  above the core count.
 - **Give parallel renders a worker limit**, one browser page plus encoder being about 1 GB, and write the
   pieces so that an interrupted render resumes instead of starting over.
 - **Wait by notification.** Start long jobs in the background and let their exit wake you; read the log once then.
