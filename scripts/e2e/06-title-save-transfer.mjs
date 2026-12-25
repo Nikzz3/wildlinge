@@ -56,6 +56,8 @@ export async function run(h) {
         b.page.keyboard.press('z').then(() => b.run('await g.advance(3)')),
       ]);
       await chooser.setFiles(path);
+      // the browser reads the file in real time, however few frames pass: wait for the game's answer
+      await b.page.waitForFunction(() => window.__game.top() === 'message');
       await b.run('await g.advance(10)');
     };
 
