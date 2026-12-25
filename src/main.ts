@@ -14,7 +14,8 @@ const game = createGame(canvas, {
   gfx: gfx === 'flat' ? 'flat' : gfx && /^[0-3]$/.test(gfx) ? (Number(gfx) as 0 | 1 | 2 | 3) : 'auto',
   seed: testMode ? 12345 : Date.now() % 2147483647,
 });
-installDebug(game);
+/** ?paint=n (manual mode): the debug API paints every n-th advance() only. */
+installDebug(game, Number(params.get('paint')) || 1);
 game.applyOptions();
 game.reset(createTitleScene(game));
 game.start();

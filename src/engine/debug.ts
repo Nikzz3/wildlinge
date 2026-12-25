@@ -3,7 +3,7 @@
  * In ?manual=1 mode nothing runs until advance()/tap() are called.
  */
 import { startBattle } from '../battle';
-import type { BattleSetup, Button } from '../core/contracts';
+import type { BattleSetup, Button, Scene } from '../core/contracts';
 import type { Dir, SaveData } from '../core/types';
 import { calcStats, createCreature } from '../creature';
 import { getMove, getSpecies, typeEffectiveness } from '../data';
@@ -63,7 +63,10 @@ declare global {
   }
 }
 
-export function installDebug(game: Game): DebugApi {
+/** paintEvery: advance() paints every n-th call, and always when another scene comes to the top. */
+export function installDebug(game: Game, paintEvery = 1): DebugApi {
+  let painted: Scene | undefined;
+  let skipped = 0;
   const advance = async (n = 1) => {
     if (!game.manual) {
       await game.wait(n);
@@ -73,6 +76,10 @@ export function installDebug(game: Game): DebugApi {
       game.tick();
       await yieldTask();
     }
+    const top = game.stack[game.stack.length - 1];
+    if (top === painted && ++skipped < paintEvery) return;
+    painted = top;
+    skipped = 0;
     game.render();
   };
   const topName = () => game.stack[game.stack.length - 1]?.name ?? '';
