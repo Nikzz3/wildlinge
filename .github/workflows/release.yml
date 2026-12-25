@@ -1,5 +1,5 @@
-# Every push to master: CI checks (ci.yml, which also build the Linux and Apple Silicon apps) → package the
-# other platforms → publish GitHub release.
+# Every push to master: CI checks (ci.yml, which also build the Linux and Apple Silicon apps) and packaging of the
+# other platforms side by side → publish GitHub release, only when all of them passed.
 # The download website is deployed by Railway from the same push (.railway/railway.ts), after these checks pass.
 #
 # Versions are semver: package.json holds MAJOR.MINOR (bump by hand), every push releases the next
@@ -42,7 +42,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   package:
-    needs: [check, version]
+    needs: version
     strategy:
       matrix:
         include:
@@ -74,7 +74,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [package, version]
+    needs: [check, package, version]
     runs-on: ubuntu-latest
     permissions:
       contents: write
