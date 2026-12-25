@@ -6,18 +6,20 @@ import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /**
- * @param {{ query?: string, headless?: boolean }} [opts] query defaults to 'test=1&manual=1&paint=8'
+ * @param {{ query?: string, headless?: boolean, silent?: boolean }} [opts] query defaults to 'test=1&manual=1&paint=8'
  * (painting every frame is most of the suite's CPU time; shot() always paints first)
+ * silent: no Web Audio, so nothing is synthesised (the game then plays on without sound, as in browsers without it)
  * E2E_GFX=0…3 lights the world in every scenario, on the real GPU (Linux); without it software browsers draw it flat.
  * run(code): evaluates an async function body in the page (window.__game is available as __game) and returns its result.
  * shot(file): screenshot of the 240x160 canvas at 3x.
  * log(line): a note printed under the scenario's result (scenarios run side by side, so not straight to the console).
  */
-export async function launch({ query = 'test=1&manual=1&paint=8', headless = true } = {}) {
+export async function launch({ query = 'test=1&manual=1&paint=8', headless = true, silent = false } = {}) {
   const level = process.env.E2E_GFX;
   if (level && !query.includes('gfx=')) query += `&gfx=${level}`;
   const browser = await chromium.launch(level ? { headless, channel: 'chromium', args: GPU_ARGS } : { headless });
   const context = await browser.newContext({ viewport: { width: 720, height: 480 }, bypassCSP: true });
+  if (silent) await context.addInitScript(() => delete window.AudioContext);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.stack || e)));

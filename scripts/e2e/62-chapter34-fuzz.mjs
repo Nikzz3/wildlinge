@@ -9,6 +9,8 @@
 import { fuzzSpots } from '../lib/fuzz.mjs';
 
 export const name = 'fuzz: random inputs from chapter 3–4 spots (incl. Petra, Bise, rival 3, the summit, Lindglut, the ending), no errors, always recoverable';
+/** Synthesising the sound took about 30 % of the CPU. The area stories and all shorter scenarios keep it. */
+export const silent = true;
 
 const SEEDS = Number(process.env.FUZZ_SEEDS ?? 28);
 const FRAMES = Number(process.env.FUZZ_FRAMES ?? 3000);
