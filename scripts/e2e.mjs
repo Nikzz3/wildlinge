@@ -1,6 +1,7 @@
 /**
  * Runs every scenario in scripts/e2e/*.mjs, several at a time, each in its own browser. A scenario exports `name` and
- * `async run(h)` (throw to fail), and optionally `variants`: run(h, variant) is then called once per variant.
+ * `async run(h)` (throw to fail), and optionally `variants` (run(h, variant) is then called once per variant), `query`
+ * and `silent` (see launch() in lib/harness.mjs).
  * Usage: node scripts/e2e.mjs [filter]   (npm run e2e builds first). Screenshots go to out/e2e/.
  * E2E_JOBS=n sets how many run at once. By default that is what the machine has to spare: one per idle core and
  * per GB of memory above the 4 GB that stay free for others.
@@ -28,7 +29,7 @@ async function runUnit({ file, mod, variant }) {
   let h;
   let result;
   try {
-    h = await launch(mod.query ? { query: mod.query } : {});
+    h = await launch({ query: mod.query, silent: mod.silent });
     await mod.run(h, variant);
     const errors = await h.allErrors();
     if (errors.length) throw new Error(`runtime errors:\n${errors.join('\n')}`);

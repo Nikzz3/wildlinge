@@ -8,6 +8,8 @@
 import { fuzzSpots } from '../lib/fuzz.mjs';
 
 export const name = 'fuzz: random inputs from chapter 2 spots (incl. rival 2, Grete, the ending), no errors, always recoverable';
+/** Synthesising the sound took about 40 % of the CPU. The area stories and all shorter scenarios keep it. */
+export const silent = true;
 
 const SEEDS = Number(process.env.FUZZ_SEEDS ?? 6);
 const FRAMES = Number(process.env.FUZZ_FRAMES ?? 3000);

@@ -21,6 +21,8 @@ import { HELPERS, PT } from '../lib/playthrough.mjs';
 
 export const name =
   'chapter 4: Pfad 4 (catch, 4 trainers) → Frostalp (rival 3, Arven, catch) → Halle 4 (Firna) → Gipfelpfad (catch, 5 trainers, Bise) → Gipfelhorn (Eisner, rival 4) → Lindglut → credits → WEITER';
+/** Synthesising the sound took about 40 % of the CPU. The area stories and all shorter scenarios keep it. */
+export const silent = true;
 
 /** The runner plays each starter in its own browser. */
 export const variants = process.env.CH4_STARTER ? [process.env.CH4_STARTER] : ['sproessli', 'zuendli', 'biberli'];
