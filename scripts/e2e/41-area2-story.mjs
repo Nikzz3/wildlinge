@@ -326,5 +326,5 @@ async function play(h) {
   expectPos(await run('return pos()'), { map: 'pfad_3', x: 10, y: 43 }, 'north connection to Pfad 3');
   await h.shot('out/e2e/41-area2-after.png');
 
-  console.log(`    ${STARTER}: after Pfad 2 ${JSON.stringify(afterPfad2)} · after Undine ${JSON.stringify(hall.party)} · top-ups: Lv 17 (Flüsterwald), Lv 21 (Halle 2), Lv 24 (Undine)`);
+  h.log(`    ${STARTER}: after Pfad 2 ${JSON.stringify(afterPfad2)} · after Undine ${JSON.stringify(hall.party)} · top-ups: Lv 17 (Flüsterwald), Lv 21 (Halle 2), Lv 24 (Undine)`);
 }

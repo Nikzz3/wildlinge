@@ -224,5 +224,5 @@ export async function run(h) {
   expectPos(await run('return pos()'), { map: 'pfad_2', x: 0, y: 8, facing: 'right' }, 'east connection to Pfad 2');
   await h.shot('out/e2e/40-area1-after.png');
 
-  console.log(`    rival 1 ${rivalWon ? 'won' : 'lost'}; after Pfad 1: ${JSON.stringify(route.party)}; level before the Halle: ${before}; after Jost: ${JSON.stringify(hall.party)}`);
+  h.log(`    rival 1 ${rivalWon ? 'won' : 'lost'}; after Pfad 1: ${JSON.stringify(route.party)}; level before the Halle: ${before}; after Jost: ${JSON.stringify(hall.party)}`);
 }

@@ -10,7 +10,7 @@
  * The balance sim's normal player (scripts/lib/chapters.ts chapter3) on real buttons (scripts/lib/playthrough.mjs):
  * the starter leads, two wild battles before each route/cave trainer, one catch per new area. Warps only stand in
  * for long walks: back to rest at the Heilstation (or to the Laden), back to a fight after a blackout.
- * Plays all three starters (fresh page each); env CH3_STARTER = sproessli | zuendli | biberli plays one.
+ * Plays all three starters (a fresh browser each); env CH3_STARTER = sproessli | zuendli | biberli plays one.
  * CH3_SHOTS=1 writes a screenshot tour of the first run to out/shots/ch34/3-*.png (with the other chapter's).
  * The message log of each run goes to out/e2e/52-chapter3-<starter>.log; the end state (party, bag, money) is
  * printed – 53-chapter4-full.mjs starts from it.
@@ -21,7 +21,8 @@ import { HELPERS, PT } from '../lib/playthrough.mjs';
 export const name =
   'chapter 3: Seewil → Pfad 3 (catch, 5 trainers) → Glimmerhöhle (catch, Godi, Lars, Fredi, Petra) → Funkenstadt (PC, Laden) → Funkenwerk (Bise) → Guggerli → Halle 3 (Zita) → Pfad 4';
 
-const STARTERS = process.env.CH3_STARTER ? [process.env.CH3_STARTER] : ['sproessli', 'zuendli', 'biberli'];
+/** The runner plays each starter in its own browser. */
+export const variants = process.env.CH3_STARTER ? [process.env.CH3_STARTER] : ['sproessli', 'zuendli', 'biberli'];
 const TOUR = process.env.CH3_SHOTS === '1';
 const RIVAL = { sproessli: 'zuendli', zuendli: 'biberli', biberli: 'sproessli' };
 
@@ -66,27 +67,18 @@ const expectPos = (actual, want, what) => {
   for (const [k, v] of Object.entries(want)) expect(actual[k] === v, `${what}: expected ${JSON.stringify(want)}`, actual);
 };
 
-export async function run(h) {
-  for (const [i, starter] of STARTERS.entries()) {
-    const tour = TOUR && i === 0;
-    if (i > 0) {
-      await h.page.evaluate(() => localStorage.clear());
-      await h.page.reload();
-      await h.page.waitForFunction(() => !!window.__game);
-    }
-    if (tour) {
-      mkdirSync('out/shots/ch34', { recursive: true });
-      await h.page.exposeFunction('ptShot', (file) => h.page.locator('canvas').screenshot({ path: `out/shots/ch34/3-${file}.png` }).then(() => true));
-    }
-    try {
-      await play(h, starter, tour);
-    } finally {
-      const log = await h.run('return window.pt_state ? window.pt_state.log : []').catch(() => []);
-      mkdirSync('out/e2e', { recursive: true });
-      writeFileSync(`out/e2e/52-chapter3-${starter}.log`, log.join('\n'));
-    }
-    const errors = await h.allErrors();
-    if (errors.length) throw new Error(`${starter}: runtime errors:\n${errors.join('\n')}`);
+export async function run(h, starter) {
+  const tour = TOUR && starter === variants[0];
+  if (tour) {
+    mkdirSync('out/shots/ch34', { recursive: true });
+    await h.page.exposeFunction('ptShot', (file) => h.page.locator('canvas').screenshot({ path: `out/shots/ch34/3-${file}.png` }).then(() => true));
+  }
+  try {
+    await play(h, starter, tour);
+  } finally {
+    const log = await h.run('return window.pt_state ? window.pt_state.log : []').catch(() => []);
+    mkdirSync('out/e2e', { recursive: true });
+    writeFileSync(`out/e2e/52-chapter3-${starter}.log`, log.join('\n'));
   }
 }
 
@@ -293,7 +285,7 @@ async function play(h, STARTER, tour) {
     wild: S.wild, potions: S.potions, revives: S.revives ?? 0, lost: S.lost, rests: S.rests, boxed: S.boxed ?? '-', caught: S.caught, bag: g.state.bag, money: g.state.money,
     team: g.state.party.map((c) => c.species + ' ' + c.level + ' ' + c.moves.map((m) => m.id).join('/')),
   }`);
-  console.log(
+  h.log(
     `    ${STARTER}: start ${JSON.stringify(atStart)} · after Pfad 3 ${JSON.stringify(afterPfad3)} · after the cave ${JSON.stringify(afterCave)} · ` +
       `after the Werk ${JSON.stringify(afterWerk)} · at the Halle ${JSON.stringify(atHall)} · after Zita ${JSON.stringify(hall.party)} · ` +
       `caught ${stats.caught.join(', ')} · boxed ${stats.boxed} · ${stats.wild} wild battles · heal items ${stats.potions} · Lebensfunken ${stats.revives} · rests ${stats.rests} · ` +

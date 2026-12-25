@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
  * E2E_GFX=0…3 lights the world in every scenario, on the real GPU (Linux); without it software browsers draw it flat.
  * run(code): evaluates an async function body in the page (window.__game is available as __game) and returns its result.
  * shot(file): screenshot of the 240x160 canvas at 3x.
+ * log(line): a note printed under the scenario's result (scenarios run side by side, so not straight to the console).
  */
 export async function launch({ query = 'test=1&manual=1&paint=8', headless = true } = {}) {
   const level = process.env.E2E_GFX;
@@ -33,5 +34,7 @@ export async function launch({ query = 'test=1&manual=1&paint=8', headless = tru
     return file;
   };
   const allErrors = async () => [...errors, ...(await page.evaluate(() => window.__game.errors.slice()))];
-  return { browser, page, run, shot, allErrors, close: () => browser.close() };
+  const notes = [];
+  const log = (line) => notes.push(line);
+  return { browser, page, run, shot, log, notes, allErrors, close: () => browser.close() };
 }

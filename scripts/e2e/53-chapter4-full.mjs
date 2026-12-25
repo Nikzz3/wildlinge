@@ -12,7 +12,7 @@
  * the starter leads, two wild battles before each route trainer, one catch per new area while Fangkristalle last.
  * Lindglut: Sprössli and Biberli throw the Urkristall, Zündli fights it to the end (both endings save and roll the
  * credits). Warps only stand in for long walks: back to rest or to the Laden, back to a fight after a blackout.
- * Plays all three starters (fresh page each); env CH4_STARTER = sproessli | zuendli | biberli plays one.
+ * Plays all three starters (a fresh browser each); env CH4_STARTER = sproessli | zuendli | biberli plays one.
  * CH4_SHOTS=1 writes a screenshot tour of the first run to out/shots/ch34/4-*.png (with the other chapter's).
  * The message log of each run goes to out/e2e/53-chapter4-<starter>.log.
  */
@@ -22,7 +22,8 @@ import { HELPERS, PT } from '../lib/playthrough.mjs';
 export const name =
   'chapter 4: Pfad 4 (catch, 4 trainers) → Frostalp (rival 3, Arven, catch) → Halle 4 (Firna) → Gipfelpfad (catch, 5 trainers, Bise) → Gipfelhorn (Eisner, rival 4) → Lindglut → credits → WEITER';
 
-const STARTERS = process.env.CH4_STARTER ? [process.env.CH4_STARTER] : ['sproessli', 'zuendli', 'biberli'];
+/** The runner plays each starter in its own browser. */
+export const variants = process.env.CH4_STARTER ? [process.env.CH4_STARTER] : ['sproessli', 'zuendli', 'biberli'];
 const TOUR = process.env.CH4_SHOTS === '1';
 const RIVAL = { sproessli: 'zuendli', zuendli: 'biberli', biberli: 'sproessli' };
 /** What the player does with Lindglut. */
@@ -86,27 +87,18 @@ const expectPos = (actual, want, what) => {
   for (const [k, v] of Object.entries(want)) expect(actual[k] === v, `${what}: expected ${JSON.stringify(want)}`, actual);
 };
 
-export async function run(h) {
-  for (const [i, starter] of STARTERS.entries()) {
-    const tour = TOUR && i === 0;
-    if (i > 0) {
-      await h.page.evaluate(() => localStorage.clear());
-      await h.page.reload();
-      await h.page.waitForFunction(() => !!window.__game);
-    }
-    if (tour) {
-      mkdirSync('out/shots/ch34', { recursive: true });
-      await h.page.exposeFunction('ptShot', (file) => h.page.locator('canvas').screenshot({ path: `out/shots/ch34/4-${file}.png` }).then(() => true));
-    }
-    try {
-      await play(h, starter, tour);
-    } finally {
-      const log = await h.run('return window.pt_state ? window.pt_state.log : []').catch(() => []);
-      mkdirSync('out/e2e', { recursive: true });
-      writeFileSync(`out/e2e/53-chapter4-${starter}.log`, log.join('\n'));
-    }
-    const errors = await h.allErrors();
-    if (errors.length) throw new Error(`${starter}: runtime errors:\n${errors.join('\n')}`);
+export async function run(h, starter) {
+  const tour = TOUR && starter === variants[0];
+  if (tour) {
+    mkdirSync('out/shots/ch34', { recursive: true });
+    await h.page.exposeFunction('ptShot', (file) => h.page.locator('canvas').screenshot({ path: `out/shots/ch34/4-${file}.png` }).then(() => true));
+  }
+  try {
+    await play(h, starter, tour);
+  } finally {
+    const log = await h.run('return window.pt_state ? window.pt_state.log : []').catch(() => []);
+    mkdirSync('out/e2e', { recursive: true });
+    writeFileSync(`out/e2e/53-chapter4-${starter}.log`, log.join('\n'));
   }
 }
 
@@ -388,7 +380,7 @@ async function play(h, STARTER, tour) {
     wild: S.wild, trained: S.trained ?? 0, potions: S.potions, revives: S.revives ?? 0, lost: S.lost, rests: S.rests, boxed: S.boxed, caught: S.caught,
     team: g.state.party.map((c) => c.species + ' ' + c.level),
   }`);
-  console.log(
+  h.log(
     `    ${STARTER}: start ${JSON.stringify(atStart)} · after Pfad 4 ${JSON.stringify(afterPfad4)} · at the Halle ${JSON.stringify(atHall)} · ` +
       `after Firna ${JSON.stringify(hall.party)} · after the Gipfelpfad ${JSON.stringify(afterPfad)} · at the summit ${JSON.stringify(atSummit)} · ` +
       `after rival 4 ${JSON.stringify(afterSummit)} · Lindglut ${lindglut === 'catch' ? 'caught' : 'defeated'} · caught ${stats.caught.join(', ') || '-'} · ` +

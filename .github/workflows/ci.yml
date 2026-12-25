@@ -32,6 +32,7 @@ jobs:
   # Playwright scenarios against the browser build: story playthroughs of all chapters + input fuzzing.
   e2e:
     runs-on: ubuntu-latest
+    env: { E2E_JOBS: 4 } # the runner's cores
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

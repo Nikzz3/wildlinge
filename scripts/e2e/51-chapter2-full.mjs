@@ -7,7 +7,7 @@
  *
  * Real walking, talking and battles (scripts/lib/playthrough.mjs, the balance sim's sensible player). Warps only
  * stand in for long walks: back to rest at the Heilstation, back to the ranger and to a fight after a blackout.
- * Plays all three starters (fresh page each); env CH2_STARTER = sproessli | zuendli | biberli plays one.
+ * Plays all three starters (a fresh browser each); env CH2_STARTER = sproessli | zuendli | biberli plays one.
  * CH2_SHOTS=1 writes the screenshot tour of the first run to out/shots/ch2/ (incl. the intro with Arven).
  * The message log of each run goes to out/e2e/51-chapter2-<starter>.log.
  */
@@ -16,7 +16,8 @@ import { HELPERS, PT } from '../lib/playthrough.mjs';
 
 export const name = 'chapter 2: Pfad 2 (4 trainers, wild) → Flüsterwald (rival 2, catch, trainers, Grete) → Seewil (heal, Matti, shop) → Halle 2 → closing beat → Pfad 3';
 
-const STARTERS = process.env.CH2_STARTER ? [process.env.CH2_STARTER] : ['sproessli', 'zuendli', 'biberli'];
+/** The runner plays each starter in its own browser. */
+export const variants = process.env.CH2_STARTER ? [process.env.CH2_STARTER] : ['sproessli', 'zuendli', 'biberli'];
 const TOUR = process.env.CH2_SHOTS === '1';
 const RIVAL = { sproessli: 'zuendli', zuendli: 'biberli', biberli: 'sproessli' };
 const LEFTOVER = { sproessli: 'biberli', zuendli: 'sproessli', biberli: 'zuendli' };
@@ -28,27 +29,18 @@ const expectPos = (actual, want, what) => {
   for (const [k, v] of Object.entries(want)) expect(actual[k] === v, `${what}: expected ${JSON.stringify(want)}`, actual);
 };
 
-export async function run(h) {
-  for (const [i, starter] of STARTERS.entries()) {
-    const tour = TOUR && i === 0;
-    if (i > 0) {
-      await h.page.evaluate(() => localStorage.clear());
-      await h.page.reload();
-      await h.page.waitForFunction(() => !!window.__game);
-    }
-    if (tour) {
-      mkdirSync('out/shots/ch2', { recursive: true });
-      await h.page.exposeFunction('ptShot', (file) => h.page.locator('canvas').screenshot({ path: `out/shots/ch2/${file}.png` }).then(() => true));
-    }
-    try {
-      await play(h, starter, tour);
-    } finally {
-      const log = await h.run('return window.pt_state ? window.pt_state.log : []').catch(() => []);
-      mkdirSync('out/e2e', { recursive: true });
-      writeFileSync(`out/e2e/51-chapter2-${starter}.log`, log.join('\n'));
-    }
-    const errors = await h.allErrors();
-    if (errors.length) throw new Error(`${starter}: runtime errors:\n${errors.join('\n')}`);
+export async function run(h, starter) {
+  const tour = TOUR && starter === variants[0];
+  if (tour) {
+    mkdirSync('out/shots/ch2', { recursive: true });
+    await h.page.exposeFunction('ptShot', (file) => h.page.locator('canvas').screenshot({ path: `out/shots/ch2/${file}.png` }).then(() => true));
+  }
+  try {
+    await play(h, starter, tour);
+  } finally {
+    const log = await h.run('return window.pt_state ? window.pt_state.log : []').catch(() => []);
+    mkdirSync('out/e2e', { recursive: true });
+    writeFileSync(`out/e2e/51-chapter2-${starter}.log`, log.join('\n'));
   }
 }
 
@@ -241,7 +233,7 @@ async function play(h, STARTER, tour) {
   expectPos(await run('return pos()'), { map: 'pfad_3', x: 10, y: 43 }, 'north to Pfad 3');
 
   const stats = await run(`return { wild: S.wild, potions: S.potions, lost: S.lost, rests: S.rests, bag: g.state.bag, money: g.state.money, moves: g.state.party.map((c) => c.moves.map((m) => m.id).join('/')) }`);
-  console.log(
+  h.log(
     `    ${STARTER}: after Pfad 2 ${JSON.stringify(afterPfad2)} · rival 2 ${atRival.lost ? `lost ${atRival.lost}× first` : 'won'} · caught ${caught[2][0]} · ` +
       `at Seewil ${JSON.stringify(atSeewil)} · at the Halle ${JSON.stringify(atHall)} · after Undine ${JSON.stringify(hall.party)} · ` +
       `${stats.wild} wild battles · heal items ${stats.potions} · rests ${stats.rests} · lost ${JSON.stringify(stats.lost)} · ` +
