@@ -19,15 +19,16 @@ for (const file of files) {
   for (const variant of mod.variants ?? [undefined]) units.push({ file, mod, variant });
 }
 const spare = Math.min(availableParallelism() - loadavg()[0], freemem() / 2 ** 30 - 4);
-const jobs = Math.min(units.length, Number(process.env.E2E_JOBS) || Math.max(1, Math.floor(spare)));
+const jobs = Math.max(1, Math.floor(Number(process.env.E2E_JOBS) || spare));
 
 let failed = 0;
 async function runUnit({ file, mod, variant }) {
   const name = `${mod.name ?? file}${variant ? ` [${variant}]` : ''}`;
-  const h = await launch(mod.query ? { query: mod.query } : {});
   const t0 = Date.now();
+  let h;
   let result;
   try {
+    h = await launch(mod.query ? { query: mod.query } : {});
     await mod.run(h, variant);
     const errors = await h.allErrors();
     if (errors.length) throw new Error(`runtime errors:\n${errors.join('\n')}`);
@@ -35,11 +36,11 @@ async function runUnit({ file, mod, variant }) {
   } catch (e) {
     failed++;
     result = `✘ ${name}\n  ${String(e.stack ?? e).split('\n').join('\n  ')}`;
-    await h.shot(`out/e2e/FAILED-${file.replace('.mjs', '')}${variant ? `-${variant}` : ''}.png`).catch(() => {});
+    await h?.shot(`out/e2e/FAILED-${file.replace('.mjs', '')}${variant ? `-${variant}` : ''}.png`).catch(() => {});
   } finally {
-    await h.close();
+    await h?.close();
   }
-  console.log([result, ...h.notes].join('\n'));
+  console.log([result, ...(h?.notes ?? [])].join('\n'));
 }
 
 // the long playthroughs have the highest numbers: started first, they don't end up running alone
