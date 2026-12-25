@@ -1,4 +1,5 @@
-# Every push to master: CI checks (ci.yml) → package for all platforms → publish GitHub release.
+# Every push to master: CI checks (ci.yml, which also build the Linux and Apple Silicon apps) → package the
+# other platforms → publish GitHub release.
 # The download website is deployed by Railway from the same push (.railway/railway.ts), after these checks pass.
 #
 # Versions are semver: package.json holds MAJOR.MINOR (bump by hand), every push releases the next
@@ -20,7 +21,9 @@ permissions:
 
 jobs:
   check:
+    needs: version
     uses: ./.github/workflows/ci.yml
+    with: { version: "${{ needs.version.outputs.version }}" }
 
   # The commit's release version: its existing tag (re-runs) or one patch above the latest release.
   version:
@@ -33,7 +36,10 @@ jobs:
         with: { node-version: 24 }
       - id: version
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: echo "version=$(node scripts/version.mjs)" >> "$GITHUB_OUTPUT"
+        # assigned first, so a failed lookup stops the release here (echo would hide it)
+        run: |
+          version=$(node scripts/version.mjs)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   package:
     needs: [check, version]
@@ -41,9 +47,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest, platform: win32, arch: x64, asset: Wildlinge-windows-x64.zip }
-          - { os: ubuntu-latest, platform: linux, arch: x64, asset: Wildlinge-linux-x64.AppImage }
           # macOS builds run on a Mac: ad-hoc signing (otherwise "app is damaged") and hdiutil need one.
-          - { os: macos-latest, platform: darwin, arch: arm64, asset: Wildlinge-macos-arm64.dmg }
           - { os: macos-latest, platform: darwin, arch: x64, asset: Wildlinge-macos-x64.dmg }
     runs-on: ${{ matrix.os }}
     steps:
@@ -61,7 +65,6 @@ jobs:
           dir="Wildlinge-${{ matrix.platform }}-${{ matrix.arch }}"
           case "${{ matrix.platform }}" in
             darwin) (cd .. && node scripts/dmg.mjs "release/$dir" "${{ matrix.asset }}") ;;
-            linux) (cd .. && node scripts/appimage.mjs "release/$dir" "${{ matrix.asset }}") ;;
             win32) zip -qry "../${{ matrix.asset }}" "$dir" ;;
           esac
       - uses: actions/upload-artifact@v4

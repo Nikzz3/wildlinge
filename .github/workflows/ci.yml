@@ -1,9 +1,12 @@
-# Checks every pull request must pass before merging. release.yml reuses this workflow on master.
+# Checks every pull request must pass before merging. release.yml reuses this workflow on master with the
+# release version: the Linux and Apple Silicon apps tested here are then uploaded and released as they are.
 name: CI
 
 on:
   pull_request:
   workflow_call:
+    inputs:
+      version: { type: string, required: true }
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
@@ -52,6 +55,7 @@ jobs:
       - run: npm ci
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
       - run: npm run package -- linux x64
+        env: { WILDLINGE_VERSION: "${{ inputs.version }}" }
       - run: node scripts/appimage.mjs
       # Allow the unprivileged user namespaces Chromium's sandbox needs (Ubuntu blocks them, Fedora/Bazzite
       # don't), so this runs the AppImage with the sandbox on, like on most desktops. FUSE mounts the AppImage.
@@ -63,6 +67,9 @@ jobs:
           unshare -Ur true
           status=0; timeout 15 xvfb-run -a release/Wildlinge-linux-x64.AppImage || status=$?
           test $status -eq 124
+      - uses: actions/upload-artifact@v4
+        if: inputs.version
+        with: { name: Wildlinge-linux-x64.AppImage, path: release/Wildlinge-linux-x64.AppImage, if-no-files-found: error }
 
   # The macOS DMG holds the signed app next to an Applications link, and the app boots from it.
   macos:
@@ -74,6 +81,7 @@ jobs:
       - run: npm ci
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
       - run: npm run package -- darwin arm64
+        env: { WILDLINGE_VERSION: "${{ inputs.version }}" }
       - run: node scripts/dmg.mjs release/Wildlinge-darwin-arm64 release/Wildlinge-macos-arm64.dmg
         env: { DMG_FORMAT: "${{ github.event_name == 'pull_request' && 'UDZO' || 'ULMO' }}" }
       - run: |
@@ -81,3 +89,6 @@ jobs:
           test "$(readlink /Volumes/Wildlinge/Applications)" = /Applications
           codesign --verify --deep --strict /Volumes/Wildlinge/Wildlinge.app
           node scripts/electron-smoke.mjs /Volumes/Wildlinge/Wildlinge.app/Contents/MacOS/wildlinge
+      - uses: actions/upload-artifact@v4
+        if: inputs.version
+        with: { name: Wildlinge-macos-arm64.dmg, path: release/Wildlinge-macos-arm64.dmg, if-no-files-found: error }
