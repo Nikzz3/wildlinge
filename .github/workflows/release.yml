@@ -36,7 +36,10 @@ jobs:
         with: { node-version: 24 }
       - id: version
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: echo "version=$(node scripts/version.mjs)" >> "$GITHUB_OUTPUT"
+        # assigned first, so a failed lookup stops the release here (echo would hide it)
+        run: |
+          version=$(node scripts/version.mjs)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   package:
     needs: [check, version]
