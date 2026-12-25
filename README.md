@@ -118,6 +118,7 @@ gepackten Linux-App.
 npm run typecheck              # TypeScript (strict)
 npm test                       # Vitest: Spiellogik, Daten, Karten, die Welt in Story-Reihenfolge
 npm run e2e                    # bauen + Playwright-Szenarien in Chromium (scripts/e2e/*.mjs)
+E2E_JOBS=4 npm run e2e         # 4 Szenarien gleichzeitig (sonst so viele, wie der Rechner gerade frei hat)
 node scripts/e2e.mjs 50        # nur das komplette Kapitel 1 (CH1_STARTER=zuendli, CH1_SHOTS=1 für Screenshots)
 node scripts/e2e.mjs 51        # nur das komplette Kapitel 2 (CH2_STARTER=…, CH2_SHOTS=1)
 node scripts/e2e.mjs 52        # nur das komplette Kapitel 3 (CH3_STARTER=…, CH3_SHOTS=1 → out/shots/ch34/)

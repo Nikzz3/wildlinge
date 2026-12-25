@@ -233,13 +233,13 @@ async function play(h) {
   if (exit.blocked) {
     // area 4 (built in parallel) may not be in this build yet: the edge then simply bumps
     expectPos(exit.pos, { map: 'funkenstadt', x: 15, y: 0 }, 'north edge without Pfad 4');
-    console.log('    note: pfad_4 is not in this build yet – the Funkenstadt north edge bumped');
+    h.log('    note: pfad_4 is not in this build yet – the Funkenstadt north edge bumped');
   } else {
     expectPos(exit.pos, { map: 'pfad_4', x: 11, y: 47 }, 'north connection to Pfad 4');
     await h.shot('out/e2e/42-area3-pfad4.png');
   }
 
-  console.log(
+  h.log(
     `    ${STARTER}: start ${JSON.stringify(atStart)} · after Pfad 3 ${JSON.stringify(afterPfad3)} · after Zita ${JSON.stringify(hall.party)} · ` +
       'top-ups: Lv 26 (start), Lv 30 (Funkenwerk), Lv 30 (Halle 3)',
   );

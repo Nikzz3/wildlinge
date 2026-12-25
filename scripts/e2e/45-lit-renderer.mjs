@@ -63,5 +63,5 @@ export async function run(h) {
     }
     if (!drawn) throw new Error('no battle effect was drawn');
   `);
-  await h.shot('out/e2e/07-lit.png');
+  await h.shot('out/e2e/45-lit.png');
 }

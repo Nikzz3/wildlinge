@@ -7,7 +7,7 @@
  * Battles: the driver (scripts/lib/playthrough.mjs) presses real buttons (command grid, move grid, bag pockets,
  * party) and plays like the balance sim's sensible player: best expected damage (Brandmal first on a fresh physical
  * attacker), Kräutertee below 1/3 LP in battle and below 60 % before the next trainer. A lost Halle battle means
- * Heilstation and back. Plays all three starters (fresh page each); env CH1_STARTER = sproessli | zuendli |
+ * Heilstation and back. Plays all three starters (a fresh browser each); env CH1_STARTER = sproessli | zuendli |
  * biberli plays only one. CH1_SHOTS=1 writes the screenshot tour of the first run to out/shots/ch1/.
  * The message log of each run goes to out/e2e/50-chapter1-<starter>.log.
  */
@@ -16,7 +16,8 @@ import { HELPERS, PT } from '../lib/playthrough.mjs';
 
 export const name = 'chapter 1: title → lab → Pfad 1 (wild, catch, trainers) → Kieselstadt (heal, shop) → Halle 1 → closing beat → Pfad 2 → save → WEITER';
 
-const STARTERS = process.env.CH1_STARTER ? [process.env.CH1_STARTER] : ['sproessli', 'zuendli', 'biberli'];
+/** The runner plays each starter in its own browser. */
+export const variants = process.env.CH1_STARTER ? [process.env.CH1_STARTER] : ['sproessli', 'zuendli', 'biberli'];
 const TOUR = process.env.CH1_SHOTS === '1';
 
 
@@ -27,22 +28,13 @@ const expectPos = (actual, want, what) => {
   for (const [k, v] of Object.entries(want)) expect(actual[k] === v, `${what}: expected ${JSON.stringify(want)}`, actual);
 };
 
-export async function run(h) {
-  for (const [i, starter] of STARTERS.entries()) {
-    if (i > 0) {
-      // fresh game: no save, title screen again
-      await h.page.evaluate(() => localStorage.clear());
-      await h.page.reload();
-      await h.page.waitForFunction(() => !!window.__game);
-    }
-    if (TOUR && i === 0) {
-      mkdirSync('out/shots/ch1', { recursive: true });
-      await h.page.exposeFunction('ptShot', (file) => h.page.locator('canvas').screenshot({ path: `out/shots/ch1/${file}.png` }).then(() => true));
-    }
-    await playChapter(h, starter, TOUR && i === 0);
-    const errors = await h.allErrors();
-    if (errors.length) throw new Error(`${starter}: runtime errors:\n${errors.join('\n')}`);
+export async function run(h, starter) {
+  const tour = TOUR && starter === variants[0];
+  if (tour) {
+    mkdirSync('out/shots/ch1', { recursive: true });
+    await h.page.exposeFunction('ptShot', (file) => h.page.locator('canvas').screenshot({ path: `out/shots/ch1/${file}.png` }).then(() => true));
   }
+  await playChapter(h, starter, tour);
 }
 
 async function playChapter(h, STARTER, tour) {
@@ -249,7 +241,7 @@ async function playChapter(h, STARTER, tour) {
   expect(JSON.stringify(resumed.stack) === '["overworld"]' && resumed.badges.includes('badge_earth'), 'WEITER loads the save', resumed);
   expectPos({ map: resumed.pos.mapId, x: resumed.pos.x, y: resumed.pos.y }, { map: 'pfad_2', x: 0, y: 8 }, 'resumes on Pfad 2');
 
-  console.log(
+  h.log(
     `    ${STARTER}: rival 1 ${rivalWon ? 'won' : 'lost'} · ${stats.wild} wild battles · caught ${caught.party[1][0]} · ` +
       `after Pfad 1 ${JSON.stringify(route)} · at the Halle ${JSON.stringify(atHall)} · after Jost ${JSON.stringify(hall.party)} · ` +
       `Kräutertee used ${stats.potions} · rests ${stats.rests} · lost ${JSON.stringify(stats.lost)}`,

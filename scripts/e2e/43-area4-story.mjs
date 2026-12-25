@@ -176,7 +176,7 @@ async function play(h) {
   if (startMap === 'funkenstadt') {
     await run(`await walk('UUU'); await walk('U'); await g.advance(30);`);
     expectPos(await pos(), { map: 'pfad_4', x: 10, y: 47 }, 'Funkenstadt north edge → Pfad 4 (WORLD.md §3 link 3)');
-  } else console.log('    note: funkenstadt is not in this build – starting on Pfad 4');
+  } else h.log('    note: funkenstadt is not in this build – starting on Pfad 4');
   await h.shot('out/e2e/43-area4-pfad4.png');
   await run(`await walk('UUUUUUU LLL');`);
   await beaten('pfad4_luca');
@@ -368,7 +368,7 @@ async function play(h) {
   expectPos(resumed.pos, { map: 'frostalp_house_1', x: 4, y: 6 }, 'resumed in the Gasthaus (2)');
   expect(resumed.stack.join() === 'overworld', 'no ending replay after WEITER', resumed);
 
-  console.log(
+  h.log(
     `    ${STARTER}: start ${JSON.stringify(atStart)} · after Pfad 4 ${JSON.stringify(afterPfad4)} · after Firna ${JSON.stringify(hall.party)} · ` +
       `after the Gipfelpfad ${JSON.stringify(afterPfad)} · top-ups: Lv 30 (start), 31 (rival 3), 34 (Halle 4), 36 (Gipfelpfad), 42 (summit)`,
   );
