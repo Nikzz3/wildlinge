@@ -44,7 +44,7 @@ async function runUnit({ file, mod, variant }) {
   console.log([result, ...(h?.notes ?? [])].join('\n'));
 }
 
-// the long playthroughs have the highest numbers: started first, they don't end up running alone
+// long scenarios have the highest numbers: started first, they don't end up running alone
 const queue = [...units];
 await Promise.all(
   Array.from({ length: jobs }, async () => {
