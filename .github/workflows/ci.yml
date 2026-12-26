@@ -85,7 +85,6 @@ jobs:
       - run: npm run package -- darwin arm64
         env: { WILDLINGE_VERSION: "${{ inputs.version }}" }
       - run: node scripts/dmg.mjs release/Wildlinge-darwin-arm64 release/Wildlinge-macos-arm64.dmg
-        env: { DMG_FORMAT: "${{ github.event_name == 'pull_request' && 'UDZO' || 'ULMO' }}" }
       - run: |
           hdiutil attach -nobrowse -readonly -mountpoint /Volumes/Wildlinge release/Wildlinge-macos-arm64.dmg
           test "$(readlink /Volumes/Wildlinge/Applications)" = /Applications

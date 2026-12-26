@@ -23,9 +23,8 @@ try {
   run('ditto', [app, `${stage}/Wildlinge.app`]); // keeps the bundle's symlinks, modes and signature intact
   symlinkSync('/Applications', `${stage}/Applications`);
   rmSync(out, { force: true });
-  // ULMO (LZMA) is the smallest format; it needs macOS 10.15+, Electron itself needs 12+.
-  // It is slow to pack and to open, so pull request checks set DMG_FORMAT=UDZO (zlib).
-  run('hdiutil', ['create', '-volname', 'Wildlinge', '-srcfolder', stage, '-fs', 'HFS+', '-format', process.env.DMG_FORMAT || 'ULMO', '-ov', out]);
+  // LZFSE keeps packing and mounting fast. Set DMG_FORMAT=ULMO for a smaller, slower LZMA image.
+  run('hdiutil', ['create', '-volname', 'Wildlinge', '-srcfolder', stage, '-fs', 'HFS+', '-format', process.env.DMG_FORMAT || 'ULFO', '-ov', out]);
 } finally {
   rmSync(stage, { recursive: true, force: true });
 }
