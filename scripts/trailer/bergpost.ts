@@ -1,8 +1,9 @@
 /**
  * Bergpost • a separate score for the 4,680-frame trailer.
  * From the repo root, run node --import tsx scripts/trailer/bergpost.ts
- * Requires ffmpeg and the existing out/trailer/{video.mp4,sounds.f32}.
- * After verifying a new video/effects pair, pass --refresh-cut to accept it.
+ * Requires ffmpeg and out/trailer/video.mp4. On first use or after a recut,
+ * verify video.mp4 and sounds.f32, then pass --refresh-cut to archive the pair's
+ * digest and effects. Later runs use the archived effects, even after an audio remix.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';

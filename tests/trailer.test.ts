@@ -27,7 +27,20 @@ it('records the evolution reveal and cry without dialogue outside the shot', asy
   }
 });
 
-it('rejects legacy and same-length changed Bergpost inputs until deliberately refreshed', async () => {
+it('requires approval even for the first Bergpost cut', async () => {
+  mkdirSync('out', { recursive: true });
+  const root = mkdtempSync('out/cut-');
+  try {
+    mkdirSync(root + '/bergpost');
+    writeFileSync(root + '/sounds.f32', '12345678');
+    writeFileSync(root + '/video.mp4', 'cut1');
+    await expect(readCut(root + '/bergpost', 1, false)).rejects.toThrow('--refresh-cut');
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+it('keeps approved Bergpost effects across audio renders and rejects changed video', async () => {
   mkdirSync('out', { recursive: true });
   const root = mkdtempSync('out/cut-');
   const dir = root + '/bergpost';
@@ -43,7 +56,9 @@ it('rejects legacy and same-length changed Bergpost inputs until deliberately re
     await expect(readCut(dir, 1, false)).rejects.toThrow('--refresh-cut');
     await readCut(dir, 1, true);
     writeFileSync(root + '/sounds.f32', '87654321');
-    await expect(readCut(dir, 1, false)).rejects.toThrow('--refresh-cut');
+    expect((await readCut(dir, 1, false)).toString()).toBe('12345678');
+    await readCut(dir, 1, true);
+    expect((await readCut(dir, 1, false)).toString()).toBe('87654321');
     expect(readFileSync(dir + '/effects.f32', 'utf8')).toBe('original');
   } finally {
     rmSync(root, { recursive: true });
