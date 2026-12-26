@@ -2889,11 +2889,11 @@ const BUSTS: Partial<Record<CharSpriteId, BustDef>> = {
       line(c, [36, 55], [45, 4], 'p');
       line(c, [37, 55], [46, 4], 'q');
       fill(c, box(35, 44, 39, 47), 'p');
-      for (const y of [42, 49]) fill(c, mir(box(17, y, 19, y + 1)), 'm', 'a');
+      for (const y of [42, 49]) fill(c, mir(box(17, y, 19, y + 1)), 'g', 'ab');
     },
     pal: {
       ...P_SKIN_TAN, c: '#f0c838', d: '#c89c20', l: '#c89c20', h: '#5c4430', i: '#402c1c', j: '#7c6040',
-      a: '#e05838', b: '#b03c28', n: '#b03c28', u: '#4c6890', z: '#384c6c', m: '#f8e080', p: '#5c5060', q: '#3c3440',
+      a: '#e05838', b: '#b03c28', n: '#b03c28', u: '#4c6890', z: '#384c6c', g: '#f8e080', p: '#5c5060', q: '#3c3440',
     },
   },
   scientist: {
