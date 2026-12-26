@@ -202,7 +202,13 @@ async function finale(ctx: ScriptContext, caughtIt: boolean): Promise<void> {
   ctx.setFlag('game_cleared');
   // after the ending, "Weiter" resumes in the Gasthaus in Frostalp, where there is finally hot chocolate
   ctx.state.player = { mapId: 'frostalp_house_1', x: HOUSE_ARRIVAL.x, y: HOUSE_ARRIVAL.y, facing: 'up' };
-  ctx.g.save();
+  while (!ctx.g.save()) {
+    if (await ctx.confirm('Speichern fehlgeschlagen. Erneut versuchen?')) continue;
+    // Credits reset to the title. Keep the unsaved ending playable instead.
+    await ctx.say('Das Spiel wurde nicht gespeichert. Bitte speichere im Menü, bevor du aufhörst.');
+    await ctx.warp('frostalp_house_1', HOUSE_ARRIVAL.x, HOUSE_ARRIVAL.y, 'up');
+    return;
+  }
   await ctx.credits();
 }
 

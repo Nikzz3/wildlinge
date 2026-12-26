@@ -318,7 +318,18 @@ async function play(h) {
   // --- scene C, first ending: flee from Lindglut → credits → WEITER --------------------------------------------------------
   await run(`await walk('UU'); await face('up');`);
   await h.shot('out/e2e/43-area4-lindglut.png');
-  const fled = await run(`return await lindglut('run');`);
+  // A failed finale write must offer a retry before credits reset to the title.
+  const fled = await run(`
+    const original = Storage.prototype.setItem;
+    let writes = 0;
+    Storage.prototype.setItem = function (...args) {
+      if (writes++ === 0) throw new Error('storage full');
+      return original.apply(this, args);
+    };
+    try { return { ...await lindglut('run'), writes }; }
+    finally { Storage.prototype.setItem = original; }
+  `);
+  expect(fled.writes === 2 && await said('/Speichern fehlgeschlagen/'), 'retry after failed ending save', fled);
   expect(fled.battle && fled.runs >= 1 && fled.top === 'credits', 'fleeing from Lindglut still ends the story', fled);
   expect((await said('/gewaltiger Wildling steigt aus der Flamme/')) && (await said('/blickt dir lange nach/')), 'Lindglut scene (fled)');
   expect((await said('/Danke, Kai/')) && (await said('/unentschieden/')), 'the rival’s last words');

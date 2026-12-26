@@ -179,7 +179,7 @@ export interface GameContext {
   /** Resolves after n frames (counted by the main loop, independent of scenes). */
   wait(frames: number): Promise<void>;
   /** Persist state to disk/localStorage. */
-  save(): void;
+  save(): boolean;
   hasSave(): boolean;
   /** Loads the save into `state`; returns false if none. */
   load(): boolean;

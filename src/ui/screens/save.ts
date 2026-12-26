@@ -25,7 +25,9 @@ function drawSummary(gfx: Gfx, g: GameContext): void {
 export function runSaveMenu(g: GameContext): Promise<boolean> {
   return withBackdrop(g, 'save', drawSummary, async () => {
     if (!(await g.ui.confirm('Möchtest du das Spiel speichern?'))) return false;
-    g.save();
+    while (!g.save()) {
+      if (!(await g.ui.confirm('Speichern fehlgeschlagen. Erneut versuchen?'))) return false;
+    }
     g.audio.playSfx('save');
     await g.ui.message('{PLAYER} hat das Spiel gespeichert.');
     return true;
