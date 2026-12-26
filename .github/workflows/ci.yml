@@ -30,11 +30,18 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  # Playwright checks the assembled website, then plays through all chapters and fuzzes inputs.
+  # The 12 full chapter playthroughs take about as long as all other scenarios together.
   e2e:
+    name: ${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [e2e, chapters]
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env: { E2E_JOBS: 4 } # the runner's cores
+    env:
+      E2E_JOBS: 4 # the runner's cores
+      WILDLINGE_VERSION: "${{ inputs.version }}"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,13 +51,16 @@ jobs:
       # Headless scenarios only need the headless shell. No --with-deps: the runner image comes with Chrome and so
       # with every library the shell needs, while the apt-get behind that flag took 20 s to 4 minutes.
       - run: npx playwright install --only-shell chromium
-      - run: npm run test:site
-        env: { WILDLINGE_VERSION: "${{ inputs.version }}" }
-      # The site build already built dist/ for these scenarios.
+      # test:site already builds dist/ on the runner that checks the website.
+      - if: matrix.suite == 'e2e'
+        run: npm run test:site
+      - if: matrix.suite == 'chapters'
+        run: npm run build
       - run: node scripts/e2e.mjs
+        env: { E2E_SUITE: "${{ matrix.suite }}" }
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: e2e-screenshots, path: out/e2e/, if-no-files-found: ignore }
+        with: { name: "${{ matrix.suite }}-screenshots", path: out/e2e/, if-no-files-found: ignore }
 
   # The Linux AppImage boots to the title screen and has the native save bridge.
   electron:
@@ -89,8 +99,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # Transferring the npm cache on macOS can take longer than a cold install.
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 24 }
       - run: npm ci
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
       - run: npm run package -- darwin arm64
