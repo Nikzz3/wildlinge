@@ -86,8 +86,13 @@ function strandedTiles(graph: Map<Node, Node[]>): Node[] {
   };
   const safe = new Set([...graph.keys()].filter(isHeal));
   const todo = [...safe];
-  for (let n = todo.pop(); n !== undefined; n = todo.pop())
-    for (const prev of back.get(n) ?? []) if (!safe.has(prev)) (safe.add(prev), todo.push(prev));
+  for (let n = todo.pop(); n !== undefined; n = todo.pop()) {
+    for (const prev of back.get(n) ?? []) {
+      if (safe.has(prev)) continue;
+      safe.add(prev);
+      todo.push(prev);
+    }
+  }
   return [...graph.keys()].filter((n) => !safe.has(n));
 }
 

@@ -8,7 +8,7 @@ import type { BattleEngine, BattleEvent, BattleSetup, PlayerAction, Side } from 
 import { createRng, type Rng } from '../src/core/rng';
 import type { Creature, ItemDef, MoveDef, SaveData, SpeciesDef, StatusId, TrainerDef, TypeId } from '../src/core/types';
 import { calcStats, createCreature, displayName, expForLevel, maxHp } from '../src/creature';
-import { getMove, getSpecies, ITEMS, MOVES, SPECIES, typeEffectiveness } from '../src/data';
+import { getMove, ITEMS, MOVES, SPECIES, typeEffectiveness } from '../src/data';
 import { newGameState } from '../src/state';
 
 // --- fixtures (picked by property, not by id) ------------------------------------------------
