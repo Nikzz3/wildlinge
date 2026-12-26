@@ -75,6 +75,8 @@ macOS (arm64 + x64) und Linux → GitHub-Release `v<version>`. Sobald diese Chec
 Railway aus demselben Commit die Download-Website (`.railway/railway.ts` → `website/Dockerfile`) und
 veröffentlicht sie. Die Website liegt in `website/`; der Browser-Build des Spiels kommt unter `play/` dazu
 (`npm run site` baut alles nach `_site/`).
+Für das Vorschaubild verwendet der Build `SITE_ORIGIN` (z. B. `https://spiel.example.org`), sonst
+`RAILWAY_PUBLIC_DOMAIN`. Ohne beide Angaben verweist das Bild auf die Datei im GitHub-Repository.
 
 - Versionen folgen Semver (`MAJOR.MINOR.PATCH`). Jeder Push auf `master` veröffentlicht automatisch den
   nächsten Patch (`v1.0.1`, `v1.0.2`, …; `scripts/version.mjs`). `MAJOR.MINOR` steht in `package.json`
