@@ -15,6 +15,12 @@ import { createServer } from 'node:http';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
+const [mode = 'all', ...args] = process.argv.slice(2);
+if (!['all', 'stills', 'video', 'join', 'audio'].includes(mode)) {
+  console.error(`Unknown trailer command "${mode}". Use all, stills, video, join or audio.`);
+  process.exit(1);
+}
+
 const OUT = 'out/trailer';
 /** Browser pages filming at once; each one needs about 1 GB with its encoder. */
 const WORKERS = 2;
@@ -163,7 +169,6 @@ async function audio(tag) {
   ffmpeg(['-i', `${OUT}/mix.wav`, '-af', `aresample=192000,volume=${gain}dB,alimiter=limit=0.82:attack=2:release=60:level=false,aresample=48000`, '-c:a', 'pcm_s16le', `${OUT}/audio${tag}.wav`]);
 }
 
-const [mode = 'all', ...args] = process.argv.slice(2);
 const tag = mode === 'audio' && args[0] ? `-${args[0]}` : '';
 try {
   if (mode === 'stills') await stills(args);

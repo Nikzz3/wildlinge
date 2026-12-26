@@ -1,19 +1,19 @@
 /**
  * Bergpost • a separate score for the 4,680-frame trailer.
  * From the repo root, run node --import tsx scripts/trailer/bergpost.ts
- * Requires ffmpeg and the existing out/trailer/{video.mp4,sounds.f32}.
+ * Requires ffmpeg and out/trailer/video.mp4. On first use or after a recut,
+ * verify video.mp4 and sounds.f32, then pass --refresh-cut to archive the pair's
+ * digest and effects. Later runs use the archived effects, even after an audio remix.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
+import { readCut } from './bergpost-cut';
 import { parseChannel } from '../../src/audio/mml';
 import { bass, bell, box, finish, frames, hackbrett, horn, kit, pipe, rate, type Voice } from './bergpost-synth';
 
 const dir = 'out/trailer/bergpost';
 mkdirSync(dir, { recursive: true });
-// Pin the effects to this cut. The other mix renderer rewrites sounds.f32.
-if (!existsSync(dir + '/effects.f32')) copyFileSync('out/trailer/sounds.f32', dir + '/effects.f32');
-const data = readFileSync(dir + '/effects.f32');
-if (data.length !== frames * 8) throw new Error('Expected 78 seconds of stereo float effects');
+const data = await readCut(dir, frames, process.argv.includes('--refresh-cut'));
 const fx = new Float32Array(data.buffer, data.byteOffset, frames * 2);
 
 // Each checked MML bar contains six eighths. In the dance, group them 3+3.

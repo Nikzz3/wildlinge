@@ -179,7 +179,7 @@ export interface GameContext {
   /** Resolves after n frames (counted by the main loop, independent of scenes). */
   wait(frames: number): Promise<void>;
   /** Persist state to disk/localStorage. */
-  save(): void;
+  save(): boolean;
   hasSave(): boolean;
   /** Loads the save into `state`; returns false if none. */
   load(): boolean;
@@ -310,7 +310,7 @@ export interface MapDef {
   /** German display name shown in the area popup, e.g. "Moosbach", "Pfad 1". */
   name: string;
   kind: 'town' | 'route' | 'indoor' | 'cave';
-  music: MusicId;
+  music: MusicId | ((state: SaveData) => MusicId);
   battleBg: BattleBg;
   /** Rows of legend characters; all rows have equal length. */
   tiles: readonly string[];
@@ -381,8 +381,8 @@ export interface ScriptContext {
   jingle(id: JingleId): Promise<void>;
   shop(itemIds: readonly string[]): Promise<void>;
   pc(): Promise<void>;
-  /** Plays the ending and credits, then returns to the title screen. */
-  credits(): Promise<void>;
+  /** Plays the ending, then resets to the title or resumes the script on black. */
+  credits(after: 'title' | 'resume'): Promise<void>;
   readonly player: { readonly x: number; readonly y: number; readonly facing: Dir };
   npcPos(npcId: string): { x: number; y: number; facing: Dir } | null;
 }

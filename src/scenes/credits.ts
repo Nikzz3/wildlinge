@@ -199,7 +199,7 @@ class CreditsScene implements Scene {
   }
 }
 
-/** Ending + credits. Resolves with the screen faded to black (caller returns to the title). */
+/** Ending + credits. Resolves with the screen faded to black. */
 export async function runCredits(g: GameContext): Promise<void> {
   const scene = new CreditsScene(g.state, g.testMode ? 8 : 1);
   await g.fadeOut(40);

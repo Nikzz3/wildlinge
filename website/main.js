@@ -13,6 +13,8 @@ const OS = {
 function detectOs() {
   const ua = `${navigator.userAgentData?.platform ?? ''} ${navigator.userAgent}`.toLowerCase();
   if (/android|iphone|ipad|ipod/.test(ua)) return null; // no desktop build to offer
+  // Desktop-mode iPadOS presents itself as Macintosh. Keep the platform chooser.
+  if (ua.includes('mac') && navigator.maxTouchPoints > 1) return null;
   if (ua.includes('win')) return 'windows';
   if (ua.includes('mac')) return 'mac';
   if (ua.includes('linux')) return 'linux';

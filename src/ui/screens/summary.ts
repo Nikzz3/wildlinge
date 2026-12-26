@@ -151,9 +151,7 @@ function renderInfo(gfx: Gfx, g: GameContext, c: Creature): void {
   const { x, y, w } = RIGHT;
   gfx.fillRect(x + 6, y + 70, w - 12, 1, PAL.inner);
   labelText(gfx, 'Notizen', x + 8, y + 72);
-  // "auf Pfad 1", "in Moosbach"
-  const where = c.metAt ? `${/^Pfad /.test(c.metAt) ? 'auf' : 'in'} ${c.metAt} ` : '';
-  const met = `Getroffen ${where}mit Level ${c.metLevel}.`;
+  const met = c.metAt ? `Fundort: ${c.metAt} (Lv ${c.metLevel})` : `Getroffen mit Level ${c.metLevel}.`;
   gfx.wrapText(met, w - 16).slice(0, 3).forEach((line, i) => text(gfx, line, x + 8, y + 88 + i * 14));
 }
 

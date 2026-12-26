@@ -19,6 +19,10 @@ for (const file of files) {
   const mod = await import(pathToFileURL(resolve('scripts/e2e', file)).href);
   for (const variant of mod.variants ?? [undefined]) units.push({ file, mod, variant });
 }
+if (!units.length) {
+  console.error(`No runnable scenarios match filter "${filter}" in scripts/e2e/.`);
+  process.exit(1);
+}
 const spare = Math.min(availableParallelism() - loadavg()[0], freemem() / 2 ** 30 - 4);
 const jobs = Math.max(1, Math.floor(Number(process.env.E2E_JOBS) || spare));
 

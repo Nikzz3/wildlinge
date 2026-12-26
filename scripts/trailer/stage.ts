@@ -163,7 +163,7 @@ const settle = () => new Promise<void>((resolve) => {
 });
 
 let seed = 7;
-function boot(ctx: Ctx): Game {
+function boot(ctx: Ctx, cropDialogue = false): Game {
   const g = createGame(ctx.canvas, { testMode: false, manual: true, seed: seed++ * 7919, gfx: 'flat' });
   Object.assign(g, { gfx: new WideGfx(ctx) });
   let music: unknown = null;
@@ -171,7 +171,10 @@ function boot(ctx: Ctx): Game {
     playMusic: (id: unknown) => (music = id),
     currentMusic: () => music,
     playJingle: () => g.wait(60),
-    playSfx: (sfx: string) => cue({ sfx }, sfx === 'encounter' ? 0.55 : 1),
+    playSfx: (sfx: string) => {
+      if (cropDialogue && sfx === 'text') return;
+      cue({ sfx }, sfx === 'encounter' ? 0.55 : 1);
+    },
     playCry: (cry: string, o?: { faint?: boolean }) => cue({ cry, faint: o?.faint }),
   });
   g.state = newGameState(START);
@@ -309,7 +312,7 @@ export async function battle(o: BattleOpts): Promise<Take> {
 /** Films any other 240x160 game scene, cropped to its 240x112 stage. Taps A until `ready`, then the shot starts. */
 export async function stage(start: (g: Game) => void, ready: (g: Game) => boolean | 'tap', cam: (t: number) => Cam): Promise<Take> {
   const ctx = canvas(240, 160);
-  const g = boot(ctx);
+  const g = boot(ctx, true);
   start(g);
   for (let i = 0; i < 3000; i++) {
     const r = ready(g);

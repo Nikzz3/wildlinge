@@ -12,6 +12,7 @@
  * The message log of each run goes to out/e2e/50-chapter1-<starter>.log.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { checkTeam, CH1_END } from '../lib/chapter-fixtures.mjs';
 import { HELPERS, PT } from '../lib/playthrough.mjs';
 
 export const name = 'chapter 1: title → lab → Pfad 1 (wild, catch, trainers) → Kieselstadt (heal, shop) → Halle 1 → closing beat → Pfad 2 → save → WEITER';
@@ -243,6 +244,7 @@ async function playChapter(h, STARTER, tour) {
   expect(JSON.stringify(resumed.stack) === '["overworld"]' && resumed.badges.includes('badge_earth'), 'WEITER loads the save', resumed);
   expectPos({ map: resumed.pos.mapId, x: resumed.pos.x, y: resumed.pos.y }, { map: 'pfad_2', x: 0, y: 8 }, 'resumes on Pfad 2');
 
+  await checkTeam(h, CH1_END[STARTER]);
   h.log(
     `    ${STARTER}: rival 1 ${rivalWon ? 'won' : 'lost'} · ${stats.wild} wild battles · caught ${caught.party[1][0]} · ` +
       `after Pfad 1 ${JSON.stringify(route)} · at the Halle ${JSON.stringify(atHall)} · after Jost ${JSON.stringify(hall.party)} · ` +

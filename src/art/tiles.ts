@@ -44,11 +44,12 @@ export function cellFrames(id: TileId, nb: TileNeighbours, base: TileId, x = 0, 
   const cave = id === 'cave_entrance' && (base === 'cave_floor' || [nb.n, nb.e, nb.s, nb.w].some((o) => o === 'cave_wall' || o === 'cave_floor'));
   const under = tileUnderlay(id, nb, base);
   const ue = WALLS.has(under) ? tileEdges(under, nb) : 0;
-  return cached(`cell:${id}:${variant}:${e}:${cave ? 'cave' : ''}/${under}:${ue}`, () => {
+  const groundVariant = VARIED.has(under) ? seed : 0;
+  return cached(`cell:${id}:${variant}:${e}:${cave ? 'cave' : ''}/${under}:${ue}:${groundVariant}`, () => {
     const top = cave ? caveEntrance(e, true) : tileFrames(id, e, variant);
     if (top.every(isOpaque)) return top;
     return top.map((f) => {
-      const b = copyBitmap(tileFrames(under, ue)[0]!);
+      const b = copyBitmap(tileFrames(under, ue, groundVariant)[0]!);
       compositeOver(b, f);
       return b;
     });

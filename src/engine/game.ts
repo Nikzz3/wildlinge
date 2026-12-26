@@ -158,8 +158,8 @@ export class Game implements GameContext {
 
   // --- persistence ------------------------------------------------------------
 
-  save(): void {
-    if (!this.write()) this.reportError(new Error('Speichern fehlgeschlagen'));
+  save(): boolean {
+    return this.write();
   }
 
   private write(): boolean {

@@ -4,7 +4,6 @@
  * the Halle opens and the music turns friendly. See docs/WORLD.md "AREA 3".
  */
 import type { MapDef, ScriptContext } from '../../core/contracts';
-import type { MusicId } from '../../core/types';
 import { getTrainer } from '../../data';
 import { FUNKEN_DOORS } from './doors';
 
@@ -12,19 +11,6 @@ import { FUNKEN_DOORS } from './doors';
 const BISE = { x: 6, y: 1 } as const;
 /** Straight down the aisle (x = 6) to the exit mat. */
 const AISLE_TO_MAT = 'DDDDDDDD';
-
-/**
- * MapDef.music is static, and script music only lasts until the script ends, so the Werk's music is a getter
- * over this value: 'villain' while occupied, 'lab' once freed (synced on every entry and by Bise's scene).
- */
-let werkMusic: MusicId = 'villain';
-
-function syncMusic(ctx: ScriptContext): void {
-  const id: MusicId = ctx.flag('werk_cleared') ? 'lab' : 'villain';
-  if (id === werkMusic) return;
-  werkMusic = id;
-  ctx.playMusic(id);
-}
 
 async function bisesScene(ctx: ScriptContext): Promise<void> {
   if (ctx.flag('werk_cleared')) return;
@@ -50,7 +36,7 @@ async function bisesScene(ctx: ScriptContext): Promise<void> {
   await ctx.say('Zita: Danke! Ohne dich wäre das Werk eingefroren.\fIch warte in der Halle auf dich!');
   await ctx.g.fadeOut(16); // Zita runs off to her Halle, the engineers come back
   ctx.setFlag('werk_cleared');
-  syncMusic(ctx);
+  ctx.playMusic('lab');
   ctx.refreshNpcs();
   await ctx.g.fadeIn(16);
 }
@@ -59,9 +45,7 @@ export const FUNKEN_WERK: MapDef = {
   id: 'funken_werk',
   name: 'Funkenstadt',
   kind: 'indoor',
-  get music(): MusicId {
-    return werkMusic;
-  },
+  music: (s) => s.flags.werk_cleared ? 'lab' : 'villain',
   battleBg: 'indoor',
   border: 'void',
   baseTile: 'floor_tile',
@@ -104,5 +88,4 @@ export const FUNKEN_WERK: MapDef = {
   ],
   // Egon (who watches this tile) battles first; then the tile in front of Bise starts her scene
   triggers: [{ x: BISE.x, y: BISE.y + 1, when: (s) => !s.flags['werk_cleared'] && !!s.flags['trainer:grunt_werk_3'], script: bisesScene }],
-  onEnter: async (ctx) => syncMusic(ctx),
 };

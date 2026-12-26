@@ -8,6 +8,7 @@ import { execSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const { version } = JSON.parse(readFileSync('dist/version.json', 'utf8'));
+const origin = process.env.SITE_ORIGIN || (process.env.RAILWAY_PUBLIC_DOMAIN && `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`);
 const commit = process.env.RAILWAY_GIT_COMMIT_SHA || process.env.GITHUB_SHA || gitHead();
 
 function gitHead() {
@@ -37,6 +38,13 @@ writeFileSync('_site/version.json', JSON.stringify({ version, commit }));
 const v = commit.slice(0, 12);
 for (const [html, assets] of [['_site/index.html', ['style.css', 'main.js']], ['_site/play/index.html', ['game.js']]]) {
   let src = readFileSync(html, 'utf8');
+  if (html === '_site/index.html' && origin) {
+    const image = new URL('/assets/title.png', origin);
+    if (!['http:', 'https:'].includes(image.protocol) || image.username || image.password) throw new Error('Invalid public site origin');
+    const tag = /(<meta property="og:image" content=")[^"]+"/;
+    if (!tag.test(src)) throw new Error('Missing og:image');
+    src = src.replace(tag, `$1${image.href}"`);
+  }
   for (const a of assets) {
     const ref = `"${a}"`;
     if (!src.includes(ref)) throw new Error(`${html}: no reference to ${a}`);

@@ -27,15 +27,36 @@ export class KeyboardInput implements Input {
   onFirstInput: (() => void) | null = null;
 
   attach(target: Window): void {
+    const keys = new Set<Button>();
+    const interrupted = new Set<Button>();
+    const pointers = new Set<Button>();
+    const releaseKey = (b: Button) => {
+      if (keys.delete(b) && !pointers.has(b)) this.setButton(b, false);
+    };
     target.addEventListener('keydown', (e) => {
       const b = KEYS[e.key.toLowerCase()];
       if (!b) return;
+      if (!e.repeat) interrupted.delete(b);
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
-      if (!e.repeat) this.setButton(b, true);
+      // Only resume repeats from holds interrupted by Command, never from a shortcut itself.
+      if (e.repeat && !interrupted.delete(b)) return;
+      keys.add(b);
+      this.setButton(b, true, e.repeat);
     });
     target.addEventListener('keyup', (e) => {
       const b = KEYS[e.key.toLowerCase()];
-      if (b) this.setButton(b, false);
+      if (b) {
+        interrupted.delete(b);
+        releaseKey(b);
+      }
+      // macOS can omit the letter keyup during a Command shortcut.
+      if (e.key === 'Meta') {
+        for (const held of keys) {
+          interrupted.add(held);
+          releaseKey(held);
+        }
+      }
     });
     // Each button captures its own pointer so a direction can be held together with B.
     for (const b of BUTTONS) {
@@ -43,24 +64,31 @@ export class KeyboardInput implements Input {
       if (!button) continue;
       button.addEventListener('pointerdown', (event) => {
         button.setPointerCapture(event.pointerId);
+        pointers.add(b);
         this.setButton(b, true);
       });
-      button.addEventListener('lostpointercapture', () => this.setButton(b, false));
+      button.addEventListener('lostpointercapture', () => {
+        pointers.delete(b);
+        if (!keys.has(b)) this.setButton(b, false);
+      });
       button.addEventListener('contextmenu', (event) => event.preventDefault());
     }
     target.addEventListener('blur', () => {
+      keys.clear();
+      interrupted.clear();
+      pointers.clear();
       for (const b of [...this.down]) this.setButton(b, false);
     });
   }
 
   /** Programmatic input (keyboard handler and debug API). */
-  setButton(b: Button, isDown: boolean): void {
+  setButton(b: Button, isDown: boolean, repeat = false): void {
     if (isDown) {
       if (this.onFirstInput) {
         this.onFirstInput();
         this.onFirstInput = null;
       }
-      if (!this.down.has(b)) this.latch.add(b);
+      if (!repeat && !this.down.has(b)) this.latch.add(b);
       this.down.add(b);
       if ((DIRS as readonly string[]).includes(b)) {
         this.dirOrder = this.dirOrder.filter((d) => d !== b);

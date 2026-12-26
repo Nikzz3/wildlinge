@@ -110,8 +110,14 @@ export async function run(h) {
   expect((await h.run('return g.state.bag.crystal')) === 2, 'one crystal sold');
 
   // --- PC: deposit keeps a healthy creature, withdraw respects the party limit ---------------------
-  await h.run(SETUP + 'g.state.party.splice(2, 1); g.screens.openPc(g.game); await g.advance(3);');
+  const visibleRows = () => h.run(`
+    if (g.top() !== 'message') throw new Error('expected PC transfer message');
+    g.game.render();
+    return g.game.stack.find(s => s.name === 'pc-list').cursor.visible().length;
+  `);
+  await h.run(SETUP + "g.state.party.splice(2, 1); g.warp('kiesel_center', 9, 3, 'up'); await g.advance(5); await g.tap('a');");
   await h.run("await g.mash('message', 1)"); // "{PLAYER} schaltet den PC ein."
+  expect(await h.run('return !!g.game.stack.at(-1).menu'), 'just one PC startup message');
   await tap('a'); // ABLEGEN
   expect((await top()) === 'pc-list', 'deposit list');
   await tap('a');
@@ -122,6 +128,7 @@ export async function run(h) {
   await tap('down');
   await tap('a');
   await tap('a'); // deposit the fainted one
+  expect(await visibleRows() === 2, 'one member and one back row during deposit');
   await h.run("await g.mash('message')");
   expect((await h.run('return [g.state.party.length, g.state.box.length].join()')) === '1,1', 'deposit moved to box');
   await h.shot('out/e2e/30-pc.png');
@@ -130,6 +137,7 @@ export async function run(h) {
   await tap('a');
   await tap('a');
   await tap('a');
+  expect(await visibleRows() === 1, 'only one back row during last withdrawal');
   await h.run("await g.mash('message')");
   expect((await h.run('return [g.state.party.length, g.state.box.length].join()')) === '2,0', 'withdraw moved to party');
 

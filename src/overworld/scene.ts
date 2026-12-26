@@ -171,7 +171,8 @@ export class OverworldScene implements Scene {
   }
 
   private playMapMusic(): void {
-    const id = this.musicOverride ? this.musicOverride.id : this.map.music;
+    const { music } = this.map;
+    const id = this.musicOverride ? this.musicOverride.id : typeof music === 'function' ? music(this.g.state) : music;
     if (this.g.audio.currentMusic() !== id) this.g.audio.playMusic(id);
   }
 

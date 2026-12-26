@@ -1,6 +1,6 @@
 /**
  * Launches the real Electron app (dev: electron/main.cjs, or a packaged binary via argv[2]),
- * checks that the title screen renders, saving goes through the native bridge, and no errors occur.
+ * checks the title scene, presence of the native save bridge and absence of runtime errors.
  * Usage: npm run build && node scripts/electron-smoke.mjs [path/to/packaged/executable]
  */
 import { _electron as electron } from 'playwright';
@@ -22,9 +22,10 @@ try {
   await win.waitForTimeout(1500);
   const info = await win.evaluate(() => ({
     top: window.__game.top(),
-    native: typeof window.wildlingeNative?.writeSave === 'function',
+    native: typeof window.wildlingeNative?.readSave === 'function' && typeof window.wildlingeNative?.writeSave === 'function',
     errors: window.__game.errors.slice(),
   }));
+  if (info.top !== 'title') throw new Error(`expected title scene, got ${JSON.stringify(info.top)}`);
   if (!info.native) throw new Error('native save bridge missing');
   if (info.errors.length) errors.push(...info.errors);
   mkdirSync('out/electron', { recursive: true });

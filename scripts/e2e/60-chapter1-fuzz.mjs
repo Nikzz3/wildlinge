@@ -2,7 +2,7 @@
  * Fuzz: from a mid-chapter-1 state, random inputs (mostly directions + A, some B / START / SELECT) for a few
  * thousand frames per seed and start spot. Afterwards a recovery phase (A through messages and battles, B out
  * of menus, START in the name entry) must reach a free overworld or the title again: no soft-locks, and no
- * runtime errors (checked by the runner). Env: FUZZ_SEEDS (default 4), FUZZ_FRAMES (default 3000).
+ * runtime errors (checked by the runner). Env: FUZZ_SEEDS (default: all spots), FUZZ_FRAMES (default 3000).
  * Chapter-2 spots: 61-chapter2-fuzz.mjs (shared body: scripts/lib/fuzz.mjs).
  */
 import { fuzzSpots } from '../lib/fuzz.mjs';
@@ -11,7 +11,6 @@ export const name = 'fuzz: random inputs from chapter 1 spots, no errors, always
 /** Synthesising the sound took about 30 % of the CPU. The area stories and all shorter scenarios keep it. */
 export const silent = true;
 
-const SEEDS = Number(process.env.FUZZ_SEEDS ?? 4);
 const FRAMES = Number(process.env.FUZZ_FRAMES ?? 3000);
 
 /** chapter-1 state: starter + a caught Chäferli, some items, story flags up to Pfad 1 */
@@ -33,5 +32,5 @@ const SPOTS = [
 ].map(([map, x, y], i) => [map, x, y, state(i + 1)]);
 
 export async function run(h) {
-  await fuzzSpots(h, SPOTS, { seeds: SEEDS, frames: FRAMES });
+  await fuzzSpots(h, SPOTS, { seeds: Number(process.env.FUZZ_SEEDS ?? SPOTS.length), frames: FRAMES });
 }

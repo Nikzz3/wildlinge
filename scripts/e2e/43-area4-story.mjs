@@ -47,7 +47,7 @@ const EXTRA = `
    * Talks to Lindglut (the player faces it) and plays the wild battle: 'run' picks FLUCHT until it works, 'catch'
    * throws the Urkristall. Returns when the overworld is idle again or the credits start.
    */
-  pt.lindglut = async (action) => {
+  pt.lindglut = async (action, retrySave = true) => {
     const S = pt.S;
     let runs = 0, throws = 0, battle = false;
     await g.tap('a');
@@ -85,16 +85,17 @@ const EXTRA = `
         await g.tap('a');
         continue;
       }
+      if (!retrySave && name === 'message' && t.menu && /Speichern fehlgeschlagen/.test(pt.topText())) { await g.tap('b'); continue; }
       if (name === 'message' && t.menu && /Spitznamen/.test(pt.topText())) { await g.tap('b'); continue; }
       await g.tap('a');
     }
     await pt.settle();
     return { runs, throws, battle, top: g.top() };
   };
-  /** Plays the credits to the title screen; returns the phases seen and the save in localStorage. */
+  /** Plays the credits until the title screen or the return to play. */
   pt.credits = async () => {
     const phases = [];
-    for (let k = 0; k < 30000 && g.top() !== 'title'; k++) {
+    for (let k = 0; k < 30000 && g.top() !== 'title' && !idle(); k++) {
       const credits = g.game.stack.find((s) => s.name === 'credits');
       if (credits && !phases.includes(credits.phase)) phases.push(credits.phase);
       if (g.top() === 'message') {
@@ -104,6 +105,7 @@ const EXTRA = `
       } else if (credits && credits.phase === 'end') await g.tap('a');
       else await g.advance(1);
     }
+    if (g.top() !== 'title' && !idle()) throw new Error('credits did not finish');
     return { top: g.top(), phases, save: JSON.parse(localStorage.getItem('wildlinge-save-test') || 'null') };
   };
   /** Title → WEITER → overworld. */
@@ -318,7 +320,18 @@ async function play(h) {
   // --- scene C, first ending: flee from Lindglut → credits → WEITER --------------------------------------------------------
   await run(`await walk('UU'); await face('up');`);
   await h.shot('out/e2e/43-area4-lindglut.png');
-  const fled = await run(`return await lindglut('run');`);
+  // A failed finale write must offer a retry before credits reset to the title.
+  const fled = await run(`
+    const original = Storage.prototype.setItem;
+    let writes = 0;
+    Storage.prototype.setItem = function (...args) {
+      if (writes++ === 0) throw new Error('storage full');
+      return original.apply(this, args);
+    };
+    try { return { ...await lindglut('run'), writes }; }
+    finally { Storage.prototype.setItem = original; }
+  `);
+  expect(fled.writes === 2 && await said('/Speichern fehlgeschlagen/'), 'retry after failed ending save', fled);
   expect(fled.battle && fled.runs >= 1 && fled.top === 'credits', 'fleeing from Lindglut still ends the story', fled);
   expect((await said('/gewaltiger Wildling steigt aus der Flamme/')) && (await said('/blickt dir lange nach/')), 'Lindglut scene (fled)');
   expect((await said('/Danke, Kai/')) && (await said('/unentschieden/')), 'the rival’s last words');
@@ -367,6 +380,24 @@ async function play(h) {
   resumed = await run(`return await weiter();`);
   expectPos(resumed.pos, { map: 'frostalp_house_1', x: 4, y: 6 }, 'resumed in the Gasthaus (2)');
   expect(resumed.stack.join() === 'overworld', 'no ending replay after WEITER', resumed);
+
+  // A permanent failure must leave the ending playable instead of dropping progress at the title.
+  const declined = await mark();
+  const unsaved = await run(`
+    const stored = localStorage.getItem('wildlinge-save-test');
+    g.game.state = JSON.parse(window.a4snap);
+    g.warp('gipfelhorn', 10, 5, 'up'); await g.advance(30); await settle();
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new Error('storage full'); };
+    try {
+      await lindglut('run', false);
+      const { top, phases } = await credits();
+      return { pos: pos(), top, phases, cleared: g.state.flags.game_cleared, unchanged: stored === localStorage.getItem('wildlinge-save-test') };
+    } finally { Storage.prototype.setItem = original; }
+  `);
+  expect(unsaved.phases.join() === 'flame,scroll,parade,end' && await said('/Alvenland ist gerettet/', declined), 'epilogue and credits after declining retry', unsaved);
+  expect(unsaved.top === 'overworld' && unsaved.cleared && unsaved.unchanged, 'declining retry preserves play and the prior save', unsaved);
+  expectPos(unsaved.pos, { map: 'frostalp_house_1', x: 4, y: 6 }, 'continue at the Gasthaus after declining retry');
 
   h.log(
     `    ${STARTER}: start ${JSON.stringify(atStart)} · after Pfad 4 ${JSON.stringify(afterPfad4)} · after Firna ${JSON.stringify(hall.party)} · ` +

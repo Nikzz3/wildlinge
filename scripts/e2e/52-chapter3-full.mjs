@@ -1,6 +1,6 @@
 /**
  * Chapter 3 in one continuous run, played like a normal player at natural levels (no level boosts, no repel): from
- * the state after chapter 2 (as 51-chapter2-full.mjs leaves it: two badges, the starter at Lv 22, the Pfad-1 Chäferli,
+ * the state after chapter 2 (as 51-chapter2-full.mjs leaves it: two badges, the starter, the Pfad-1 Chäferli,
  * the Flüsterwald catch and Matti's gift, standing outside Halle 2) → Seewil (Heilstation, Laden) → Pfad 3 (a catch,
  * wild battles, Beat, Heidi, Nora, Toni, Emil, an Arnikabalsam) → Glimmerhöhle 1 (a catch, Godi, the Lebensfunke,
  * Lars) → Glimmerhöhle 2 (Fredi, Petra's blockade) → Funkenstadt (Heilstation, the weakest member into the PC box,
@@ -16,6 +16,7 @@
  * printed – 53-chapter4-full.mjs starts from it.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { checkTeam, restoreTeam, CH2_END, CH3_END } from '../lib/chapter-fixtures.mjs';
 import { HELPERS, PT } from '../lib/playthrough.mjs';
 
 export const name =
@@ -27,40 +28,6 @@ export const silent = true;
 export const variants = process.env.CH3_STARTER ? [process.env.CH3_STARTER] : ['sproessli', 'zuendli', 'biberli'];
 const TOUR = process.env.CH3_SHOTS === '1';
 const RIVAL = { sproessli: 'zuendli', zuendli: 'biberli', biberli: 'sproessli' };
-
-/** The team, bag and money at the end of 51-chapter2-full.mjs (same seed, same choices). */
-const CH2_END = {
-  sproessli: {
-    party: [
-      ['moosdachs', 22, 'stupser/mohnduft/zweigschlag/distelhieb'],
-      ['chaeferli', 4, 'stupser/brummbass/gifttropfen'],
-      ['chaeferli', 11, 'brummbass/gifttropfen/zweigschlag/faulhauch'],
-      ['biberli', 12, 'stupser/brummbass/spritzer/kellenschlag'],
-    ],
-    bag: { crystal: 4, super_potion: 1, revive: 2 },
-    money: 3995,
-  },
-  zuendli: {
-    party: [
-      ['glutbock', 22, 'fackelzug/brandmal/jodelschall/zuckfunke'],
-      ['chaeferli', 4, 'stupser/brummbass/gifttropfen'],
-      ['tuepfli', 12, 'gifttropfen/brummbass/spritzer/nesselstich'],
-      ['sproessli', 12, 'stupser/brummbass/zweigschlag/saftzapfen'],
-    ],
-    bag: { crystal: 2, revive: 2 },
-    money: 6190,
-  },
-  biberli: {
-    party: [
-      ['bachbiber', 22, 'geroellwalze/tropfenregen/gischthieb/kellenschlag'],
-      ['chaeferli', 4, 'stupser/brummbass/gifttropfen'],
-      ['farnli', 10, 'saftzapfen/frechgrinsen/zweigschlag/mohnduft'],
-      ['zuendli', 13, 'flaemmchen/brandmal/jodelschall/zuckfunke'],
-    ],
-    bag: { crystal: 3, revive: 2 },
-    money: 6190,
-  },
-};
 
 const expect = (cond, what, data) => {
   if (!cond) throw new Error(`${what}${data === undefined ? '' : `: ${JSON.stringify(data)}`}`);
@@ -105,23 +72,16 @@ async function play(h, STARTER, tour) {
     const s = g.state;
     s.starter = '${STARTER}';
     s.rivalName = 'Finn';
-    for (const [species, level, moves] of ${JSON.stringify(end.party)}) {
-      g.give(species, level);
-      const c = s.party[s.party.length - 1];
-      c.moves = moves.split('/').map((id) => ({ id, pp: g.data.getMove(id).pp }));
-      c.metAt = species === '${STARTER}' || c.uid === 1 ? 'Moosbach' : 'Seewil';
-    }
+    ${restoreTeam(end)}
     for (const f of ['got_starter', 'rival1_done', 'lab_greeted', 'gift_mom_potions', 'gift_kiesel_crystals', 'chapter1_cleared',
       'rival2_done', 'forest_cleared', 'gift_ranger_potions', 'gift_starter', 'chapter2_cleared',
       'trainer:rival1_${RIV}', 'trainer:rival2_${RIV}', 'trainer:leader_jost', 'trainer:leader_undine', 'trainer:grunt_wald_2']) g.flag(f);
     s.badges.push('badge_earth', 'badge_water');
-    for (const [id, n] of Object.entries(${JSON.stringify(end.bag)})) g.item(id, n);
-    s.money = ${end.money};
-    for (const c of s.party) { if (!s.dexSeen.includes(c.species)) s.dexSeen.push(c.species); if (!s.dexCaught.includes(c.species)) s.dexCaught.push(c.species); }
     s.lastHeal = { mapId: 'seewil_center', x: 5, y: 3, facing: 'up' };
     g.warp('seewil', 22, 6, 'down');
     await g.advance(30); await settle();
   `);
+  await checkTeam(h, end);
   const atStart = await party();
 
   // --- Seewil: Heilstation, Laden (Arnikabalsam, Fangkristalle for the catches), north to Pfad 3 ---------------------
@@ -240,7 +200,8 @@ async function play(h, STARTER, tour) {
     shotWhen('11-zita-freed', (t) => t.name === 'message' && /Ich warte in der Halle/.test(topText()));
     // rested and restocked before each try (the Heilstation and the Laden are next door)
     const restock = () => errand(['funken_shop', 5, 7, 'up'], () => shop([['super_potion', 4], ['hyper_potion', 2], ['revive', 1]]));
-    await retry('bise1', ['funken_werk', 6, 2, 'up'], async () => { await rest(); await restock(); await face('up'); await talk(); }, () => g.state.flags.werk_cleared === true);
+    const train = () => errand(['funkenstadt', 23, 20, 'left'], () => grass(10, 'L', 'R'));
+    await retry('bise1', ['funken_werk', 6, 2, 'up'], async () => { await rest(); await restock(); await face('up'); await talk(); }, () => g.state.flags.werk_cleared === true, train);
     await pickUp(1, 1); await pickUp(11, 7);
   `);
   await expectBeaten('grunt_werk_1', 'grunt_werk_2', 'grunt_werk_3', 'admin_bise_1');
@@ -287,6 +248,7 @@ async function play(h, STARTER, tour) {
     wild: S.wild, potions: S.potions, revives: S.revives ?? 0, lost: S.lost, rests: S.rests, boxed: S.boxed ?? '-', caught: S.caught, bag: g.state.bag, money: g.state.money,
     team: g.state.party.map((c) => c.species + ' ' + c.level + ' ' + c.moves.map((m) => m.id).join('/')),
   }`);
+  await checkTeam(h, CH3_END[STARTER]);
   h.log(
     `    ${STARTER}: start ${JSON.stringify(atStart)} · after Pfad 3 ${JSON.stringify(afterPfad3)} · after the cave ${JSON.stringify(afterCave)} · ` +
       `after the Werk ${JSON.stringify(afterWerk)} · at the Halle ${JSON.stringify(atHall)} · after Zita ${JSON.stringify(hall.party)} · ` +

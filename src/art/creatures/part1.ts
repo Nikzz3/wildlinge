@@ -505,9 +505,9 @@ export const PART1: CreatureDefs = {
       // head with dark hood and bushy cheeks
       { c: 'hood', s: circ(17.5, 6.5, 2.5) },
       { c: 'hood', s: circ(27.5, 6.5, 2.5) },
-      { c: 'ear', s: [circ(17.5, 6.8, 1.2), circ(27.5, 6.8, 1.2)], mark: true, face: true },
       { c: 'brown', s: [ell(22, 13, 7.5, 6.5), poly([15, 14], [11, 17], [16, 19]), poly([29, 14], [33, 17], [28, 19])] },
       { c: 'hood', s: [ell(23, 7, 9, 5), ell(30, 14, 3, 7)], mark: true },
+      { c: 'ear', s: [circ(17.5, 6.8, 1.2), circ(27.5, 6.8, 1.2)], mark: true, face: true },
       { c: 'belly', s: ell(19, 16.5, 3.5, 2.5), mark: true, face: true },
       pixels([16, 10], EYE, ['k', 'k'], { face: true }),
       pixels([21, 10], EYE, ['kk', 'wk'], { face: true }),

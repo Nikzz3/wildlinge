@@ -7,6 +7,8 @@ COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY . .
 ARG RAILWAY_GIT_COMMIT_SHA
+ARG RAILWAY_PUBLIC_DOMAIN
+ARG SITE_ORIGIN
 RUN npm run site
 
 FROM caddy:2-alpine

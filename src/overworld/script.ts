@@ -187,8 +187,9 @@ export function createScriptContext(ow: OverworldScene): ScriptContext {
     shop: (itemIds) => openShop(g, itemIds),
     pc: () => openPc(g),
 
-    async credits() {
+    async credits(after) {
       await runCredits(g);
+      if (after === 'resume') return;
       g.reset(createTitleScene(g));
       throw new ScriptAbort();
     },

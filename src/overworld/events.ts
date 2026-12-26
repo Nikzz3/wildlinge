@@ -64,7 +64,6 @@ export function readSign(ow: OverworldScene, text: string): Promise<void> {
 
 export async function usePc(ow: OverworldScene): Promise<void> {
   ow.g.audio.playSfx('confirm');
-  await ow.g.ui.message('{PLAYER} schaltet den PC ein.');
   await openPc(ow.g);
 }
 
