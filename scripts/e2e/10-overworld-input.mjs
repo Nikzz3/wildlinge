@@ -14,9 +14,22 @@ export async function run(h) {
     const during = input.heldDir();
     key('keydown', 'w');
     key('keyup', 'Meta'); // missing W release
-    return { allowed, during, after: input.heldDir() };
+    const after = input.heldDir();
+    const button = document.querySelector('[data-key=down]');
+    button.setPointerCapture = () => {}; // synthetic pointer
+    try {
+      button.dispatchEvent(new PointerEvent('pointerdown'));
+      key('keydown', 's');
+      key('keyup', 'Meta');
+      return { allowed, during, after, touch: input.heldDir() };
+    } finally {
+      button.dispatchEvent(new PointerEvent('lostpointercapture'));
+      delete button.setPointerCapture;
+    }
   `);
   if (!shortcuts.allowed || shortcuts.during || shortcuts.after) throw new Error('shortcut left movement held: ' + JSON.stringify(shortcuts));
+
+  if (shortcuts.touch !== 'down') throw new Error('Command released a held touch button');
 
   // START pressed at any point during a step opens the menu once the step completes
   const opened = await run(`

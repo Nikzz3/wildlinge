@@ -47,7 +47,7 @@ const EXTRA = `
    * Talks to Lindglut (the player faces it) and plays the wild battle: 'run' picks FLUCHT until it works, 'catch'
    * throws the Urkristall. Returns when the overworld is idle again or the credits start.
    */
-  pt.lindglut = async (action) => {
+  pt.lindglut = async (action, retrySave = true) => {
     const S = pt.S;
     let runs = 0, throws = 0, battle = false;
     await g.tap('a');
@@ -85,6 +85,7 @@ const EXTRA = `
         await g.tap('a');
         continue;
       }
+      if (!retrySave && name === 'message' && t.menu && /Speichern fehlgeschlagen/.test(pt.topText())) { await g.tap('b'); continue; }
       if (name === 'message' && t.menu && /Spitznamen/.test(pt.topText())) { await g.tap('b'); continue; }
       await g.tap('a');
     }
@@ -378,6 +379,19 @@ async function play(h) {
   resumed = await run(`return await weiter();`);
   expectPos(resumed.pos, { map: 'frostalp_house_1', x: 4, y: 6 }, 'resumed in the Gasthaus (2)');
   expect(resumed.stack.join() === 'overworld', 'no ending replay after WEITER', resumed);
+
+  // A permanent failure must leave the ending playable instead of dropping progress at the title.
+  const unsaved = await run(`
+    const stored = localStorage.getItem('wildlinge-save-test');
+    g.game.state = JSON.parse(window.a4snap);
+    g.warp('gipfelhorn', 10, 5, 'up'); await g.advance(30); await settle();
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new Error('storage full'); };
+    try { await lindglut('run', false); } finally { Storage.prototype.setItem = original; }
+    return { pos: pos(), top: g.top(), cleared: g.state.flags.game_cleared, unchanged: stored === localStorage.getItem('wildlinge-save-test') };
+  `);
+  expect(unsaved.top === 'overworld' && unsaved.cleared && unsaved.unchanged, 'declining retry preserves play and the prior save', unsaved);
+  expectPos(unsaved.pos, { map: 'frostalp_house_1', x: 4, y: 6 }, 'continue at the Gasthaus after declining retry');
 
   h.log(
     `    ${STARTER}: start ${JSON.stringify(atStart)} · after Pfad 4 ${JSON.stringify(afterPfad4)} · after Firna ${JSON.stringify(hall.party)} · ` +

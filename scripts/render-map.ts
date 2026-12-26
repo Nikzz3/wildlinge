@@ -98,7 +98,7 @@ function drawMarkers(b: Bitmap, def: MapDef, m: MapModel): void {
 }
 
 function describe(def: MapDef, m: MapModel, problems: readonly string[]): string {
-  const lines = [`${def.id} "${def.name}" (${def.kind}, ${m.w}×${m.h}, music ${def.music}, battle ${def.battleBg})`];
+  const lines = [`${def.id} "${def.name}" (${def.kind}, ${m.w}×${m.h}, music ${typeof def.music === 'function' ? 'dynamic' : def.music}, battle ${def.battleBg})`];
   for (const w of def.warps ?? []) lines.push(`warp (${w.x},${w.y}) -> ${w.to} (${w.tx},${w.ty})`);
   for (const b of def.buildings ?? []) {
     const d = doorTile(b);
