@@ -36,8 +36,8 @@ console.log('--- first-attempt win rate @ the starter\'s level; end = levels aft
 for (const starter of STARTERS) {
   const t = new Tally();
   const end: number[][] = [];
-  const legend: Record<Outcome, number> = { win: 0, lose: 0, run: 0, caught: 0, stuck: 0 };
-  const caught: Record<Outcome, number> = { win: 0, lose: 0, run: 0, caught: 0, stuck: 0 };
+  const legend: Record<Outcome, number> = { win: 0, lose: 0, run: 0, caught: 0 };
+  const caught: Record<Outcome, number> = { win: 0, lose: 0, run: 0, caught: 0 };
   let ultra = 0;
   for (let run = 0; run < RUNS; run++) {
     const { s, rng } = newRun(starter, 3000 + run);

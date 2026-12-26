@@ -109,6 +109,7 @@ function choose(b: BattleEngine, s: SaveData, tries: Map<Creature, number>): Pla
   let best = 0;
   let top = -1;
   me.moves.forEach((slot, i) => {
+    if (slot.pp <= 0) return; // keep index 0 only if every move is exhausted (Struggle)
     const sc = score(me, foe, slot);
     if (sc > top) [best, top] = [i, sc];
   });
@@ -161,7 +162,7 @@ export interface CatchPlan {
 
 let catching: CatchPlan | null = null;
 
-export type Outcome = 'win' | 'lose' | 'run' | 'caught' | 'stuck';
+export type Outcome = 'win' | 'lose' | 'run' | 'caught';
 
 /** One battle to the end. Evolutions afterwards; a caught creature joins the party. */
 export function fight(
@@ -191,7 +192,8 @@ export function fight(
     else if (p.kind === 'learn') show(b.learn(forgetFor(s.party[p.partyIndex]!, p.moveId)));
   }
   catching = null;
-  const outcome: Outcome = b.prompt.kind === 'done' ? b.prompt.outcome : 'stuck';
+  if (b.prompt.kind !== 'done') throw new Error(`Simulation stuck after 600 steps: ${setup.trainer?.id ?? setup.enemy[0]?.species} (${b.prompt.kind})`);
+  const outcome = b.prompt.outcome;
   if (outcome === 'caught') {
     const c = setup.enemy[0]!;
     c.uid = nextUid(s);

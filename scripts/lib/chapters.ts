@@ -145,7 +145,7 @@ export function chapter2(s: SaveData, rng: Rng, t: Tally, opts: Ch2Opts): number
   // Seewil: Heilstation, Matti's gift, training in the reeds, Laden before each Halle battle
   healParty(s);
   const gift = LEFTOVER_STARTER[s.starter];
-  if (gift) s.party.push(newCreature(s, gift, 12, rng));
+  if (gift) s.party.push(newCreature(s, gift, 15, rng));
   const grind = opts.trainTo ? train(s, rng, 'seewil', opts.trainTo) : 0;
   const prepare = () => {
     healParty(s);
@@ -243,7 +243,7 @@ export function chapter3(s: SaveData, rng: Rng, t: Tally, opts: LateOpts): numbe
   gain(s, 'hyper_potion');
   gain(s, 'revive'); // Funkenwerk
   healParty(s);
-  join(s, 'guggerli', 20, rng); // Anton
+  join(s, 'guggerli', 24, rng); // Anton
   const grind = opts.trainTo ? train(s, rng, 'funkenstadt', opts.trainTo) : 0;
   halle(s, rng, t, ['hall3_jola', 'hall3_max', 'hall3_ben', 'leader_zita'], [['hyper_potion', 2], ['super_potion', 3]]);
   gain(s, 'ether', 2); // Zita's gift
