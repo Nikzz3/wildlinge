@@ -172,7 +172,8 @@ function filterDex() {
 dexQ.addEventListener('input', filterDex);
 for (const b of dexBtns) {
   b.addEventListener('click', () => {
-    dexOn.has(b.dataset.t) ? dexOn.delete(b.dataset.t) : dexOn.add(b.dataset.t);
+    if (dexOn.has(b.dataset.t)) dexOn.delete(b.dataset.t);
+    else dexOn.add(b.dataset.t);
     filterDex();
   });
 }
