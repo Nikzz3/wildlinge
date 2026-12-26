@@ -8,26 +8,41 @@ export async function run(h) {
   await run(`g.newGame({ starter: 'sproessli', level: 40 }); await g.advance(5);`);
 
   const shortcuts = await run(`
-    const key = (type, key, metaKey = false) => window.dispatchEvent(new KeyboardEvent(type, { key, metaKey, cancelable: true }));
+    const key = (type, key, metaKey = false, repeat = false) => window.dispatchEvent(new KeyboardEvent(type, { key, metaKey, repeat, cancelable: true }));
     const input = g.game.input;
+    key('keydown', 's');
+    key('keyup', 'Meta'); // S released without a keyup before a new shortcut
     const allowed = key('keydown', 's', true);
     const during = input.heldDir();
+    key('keyup', 'Meta');
+    key('keydown', 's', false, true);
+    const ignored = input.heldDir();
+    key('keyup', 's');
     key('keydown', 'w');
+    await g.advance(1);
+    key('keydown', 'Meta', true);
     key('keyup', 'Meta'); // missing W release
     const after = input.heldDir();
+    key('keydown', 'w', false, true); // still held
+    await g.advance(1);
+    const resumed = input.heldDir();
+    const pressed = input.pressed('up');
+    key('keyup', 'w');
+    const released = input.heldDir();
     const button = document.querySelector('[data-key=down]');
     button.setPointerCapture = () => {}; // synthetic pointer
     try {
       button.dispatchEvent(new PointerEvent('pointerdown'));
       key('keydown', 's');
       key('keyup', 'Meta');
-      return { allowed, during, after, touch: input.heldDir() };
+      return { allowed, during, ignored, after, resumed, pressed, released, touch: input.heldDir() };
     } finally {
       button.dispatchEvent(new PointerEvent('lostpointercapture'));
       delete button.setPointerCapture;
     }
   `);
-  if (!shortcuts.allowed || shortcuts.during || shortcuts.after) throw new Error('shortcut left movement held: ' + JSON.stringify(shortcuts));
+  if (!shortcuts.allowed || shortcuts.during || shortcuts.ignored || shortcuts.after) throw new Error('shortcut left movement held: ' + JSON.stringify(shortcuts));
+  if (shortcuts.resumed !== 'up' || shortcuts.pressed || shortcuts.released) throw new Error('held W after Command: ' + JSON.stringify(shortcuts));
 
   if (shortcuts.touch !== 'down') throw new Error('Command released a held touch button');
 
