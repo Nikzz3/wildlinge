@@ -111,12 +111,14 @@ beide Richtungen.
 ## Entwicklung und Tests
 
 Jeder Pull Request durchläuft `.github/workflows/ci.yml` (dieselben Checks laufen vor jeder Release):
-Typecheck, Vitest und Website-Build, die Playwright-Szenarien sowie der Electron-Rauchtest mit der
-gepackten Linux-App.
+Oxlint, Typecheck, Vitest, die Playwright-Tests für Website und Spiel sowie die Electron-Rauchtests
+mit dem Linux-AppImage und der macOS-DMG für Apple Silicon.
 
 ```sh
+npm run lint                   # Oxlint für JavaScript und TypeScript
 npm run typecheck              # TypeScript (strict)
 npm test                       # Vitest: Spiellogik, Daten, Karten, die Welt in Story-Reihenfolge
+npm run test:site              # Website bauen und in Chromium Version, Downloadlinks und Spielstart prüfen
 npm run e2e                    # bauen + Playwright-Szenarien in Chromium (scripts/e2e/*.mjs)
 E2E_JOBS=4 npm run e2e         # 4 Szenarien gleichzeitig (sonst so viele, wie der Rechner gerade frei hat)
 node scripts/e2e.mjs 50        # nur das komplette Kapitel 1 (CH1_STARTER=zuendli, CH1_SHOTS=1 für Screenshots)

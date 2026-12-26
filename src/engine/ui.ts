@@ -231,7 +231,7 @@ class MessageScene implements Scene {
   constructor(
     g: GameContext,
     text: string,
-    private readonly opts: MessageOpts,
+    opts: MessageOpts,
     private readonly close: (result: number) => void,
     private readonly choices: readonly string[] | null = null,
     private readonly menuOpts: MenuOpts = {},
