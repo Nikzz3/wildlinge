@@ -84,7 +84,8 @@ chmodSync(`${appDir}/AppRun`, 0o755);
 
 const [appimagetool, runtime] = [await tool('appimagetool'), await tool('runtime')];
 rmSync(out, { force: true });
-execFileSync(appimagetool, ['--no-appstream', '--runtime-file', runtime, appDir, out], {
+const compression = process.env.APPIMAGE_FAST === '1' ? ['--mksquashfs-opt=-Xcompression-level', '--mksquashfs-opt=3'] : [];
+execFileSync(appimagetool, ['--no-appstream', '--runtime-file', runtime, ...compression, appDir, out], {
   stdio: 'inherit',
   // Run the tool without mounting it, so building doesn't need FUSE (CI containers).
   env: { ...process.env, ARCH: 'x86_64', APPIMAGE_EXTRACT_AND_RUN: '1' },
