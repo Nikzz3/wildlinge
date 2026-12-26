@@ -59,16 +59,16 @@ jobs:
       - run: npm run package -- linux x64
         env: { WILDLINGE_VERSION: "${{ inputs.version }}" }
       - run: node scripts/appimage.mjs
+        # PR images are discarded. Keep the default zstd level for downloads.
+        env: { APPIMAGE_FAST: "${{ github.event_name == 'pull_request' && '1' || '0' }}" }
       # Allow the unprivileged user namespaces Chromium's sandbox needs (Ubuntu blocks them, Fedora/Bazzite
       # don't), so this runs the AppImage with the sandbox on, like on most desktops. FUSE mounts the AppImage.
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 && sudo apt-get install -y fuse3
-      - run: xvfb-run -a node scripts/electron-smoke.mjs release/Wildlinge-linux-x64.AppImage
-      # Playwright always adds --no-sandbox, so also start the AppImage on its own with the sandbox on:
-      # a sandbox failure aborts at once, a healthy app runs until timeout kills it (exit 124).
       - run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          command -v fusermount3 || sudo apt-get install -y fuse3
           unshare -Ur true
-          status=0; timeout 15 xvfb-run -a release/Wildlinge-linux-x64.AppImage || status=$?
-          test $status -eq 124
+          xvfb-run -a node scripts/electron-smoke.mjs release/Wildlinge-linux-x64.AppImage
+        env: { REQUIRE_SANDBOX: '1' }
       - uses: actions/upload-artifact@v4
         if: inputs.version
         with: { name: Wildlinge-linux-x64.AppImage, path: release/Wildlinge-linux-x64.AppImage, if-no-files-found: error }

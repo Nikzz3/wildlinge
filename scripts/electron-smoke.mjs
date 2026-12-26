@@ -7,9 +7,14 @@ import { _electron as electron } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
 const executablePath = process.argv[2];
-const app = await electron.launch(executablePath ? { executablePath, args: [] } : { args: ['.'] });
+const requireSandbox = process.env.REQUIRE_SANDBOX === '1';
+const app = await electron.launch({ executablePath, args: executablePath ? [] : ['.'], chromiumSandbox: requireSandbox });
 const errors = [];
 try {
+  // AppRun can fall back to --no-sandbox even when Playwright hasn't passed it.
+  if (requireSandbox && await app.evaluate(({ app }) => app.commandLine.hasSwitch('no-sandbox'))) {
+    throw new Error('AppImage started with --no-sandbox');
+  }
   const win = await app.firstWindow();
   win.on('pageerror', (e) => errors.push(String(e.stack || e)));
   win.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
