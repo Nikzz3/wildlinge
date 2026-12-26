@@ -27,15 +27,26 @@ export class KeyboardInput implements Input {
   onFirstInput: (() => void) | null = null;
 
   attach(target: Window): void {
+    const keys = new Set<Button>();
+    const pointers = new Set<Button>();
+    const releaseKey = (b: Button) => {
+      if (keys.delete(b) && !pointers.has(b)) this.setButton(b, false);
+    };
     target.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       const b = KEYS[e.key.toLowerCase()];
       if (!b) return;
       e.preventDefault();
-      if (!e.repeat) this.setButton(b, true);
+      if (!e.repeat) {
+        keys.add(b);
+        this.setButton(b, true);
+      }
     });
     target.addEventListener('keyup', (e) => {
       const b = KEYS[e.key.toLowerCase()];
-      if (b) this.setButton(b, false);
+      if (b) releaseKey(b);
+      // macOS can omit the letter keyup during a Command shortcut.
+      if (e.key === 'Meta') keys.forEach(releaseKey);
     });
     // Each button captures its own pointer so a direction can be held together with B.
     for (const b of BUTTONS) {
@@ -43,12 +54,18 @@ export class KeyboardInput implements Input {
       if (!button) continue;
       button.addEventListener('pointerdown', (event) => {
         button.setPointerCapture(event.pointerId);
+        pointers.add(b);
         this.setButton(b, true);
       });
-      button.addEventListener('lostpointercapture', () => this.setButton(b, false));
+      button.addEventListener('lostpointercapture', () => {
+        pointers.delete(b);
+        if (!keys.has(b)) this.setButton(b, false);
+      });
       button.addEventListener('contextmenu', (event) => event.preventDefault());
     }
     target.addEventListener('blur', () => {
+      keys.clear();
+      pointers.clear();
       for (const b of [...this.down]) this.setButton(b, false);
     });
   }

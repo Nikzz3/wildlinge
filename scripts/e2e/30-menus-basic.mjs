@@ -31,6 +31,18 @@ export async function run(h) {
   await tap('a'); // creature submenu
   await tap('a'); // STATUS
   await expectTop('summary', 'STATUS');
+  const notes = await h.run(`
+    const gfx = g.game.gfx;
+    const draw = gfx.drawText;
+    const lines = [];
+    gfx.drawText = (text) => lines.push(text);
+    const c = g.state.party[0], original = c.metAt;
+    try {
+      for (const place of ['Flüsterwald', 'Gipfelpfad']) { c.metAt = place; g.game.render(); }
+    } finally { gfx.drawText = draw; c.metAt = original; }
+    return lines.join(' ');
+  `);
+  for (const place of ['Flüsterwald', 'Gipfelpfad']) expect(notes.includes('Fundort: ' + place), 'capture note: ' + notes);
   await tap('right');
   await h.shot('out/e2e/30-summary-stats.png');
   await tap('right');

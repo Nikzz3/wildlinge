@@ -7,6 +7,17 @@ export async function run(h) {
   const run = (code) => h.run(`const { ow, pos, settle, step, walk, mash } = window.owt; ${code}`);
   await run(`g.newGame({ starter: 'sproessli', level: 40 }); await g.advance(5);`);
 
+  const shortcuts = await run(`
+    const key = (type, key, metaKey = false) => window.dispatchEvent(new KeyboardEvent(type, { key, metaKey, cancelable: true }));
+    const input = g.game.input;
+    const allowed = key('keydown', 's', true);
+    const during = input.heldDir();
+    key('keydown', 'w');
+    key('keyup', 'Meta'); // missing W release
+    return { allowed, during, after: input.heldDir() };
+  `);
+  if (!shortcuts.allowed || shortcuts.during || shortcuts.after) throw new Error('shortcut left movement held: ' + JSON.stringify(shortcuts));
+
   // START pressed at any point during a step opens the menu once the step completes
   const opened = await run(`
     const hits = [];
@@ -43,6 +54,21 @@ export async function run(h) {
     return { during, after: g.game.audio.currentMusic() };
   `);
   if (music.during !== null || music.after !== 'town') throw new Error(`music override: ${JSON.stringify(music)}`);
+
+  const tracks = await run(`
+    const audio = g.game.audio;
+    const play = audio.playMusic;
+    const requests = [];
+    audio.playMusic = (id) => { requests.push(id); play.call(audio, id); };
+    try {
+      for (const cleared of [true, false]) {
+        g.flag('werk_cleared', cleared);
+        g.warp('funken_werk', 6, 8, 'up'); await settle();
+      }
+    } finally { audio.playMusic = play; }
+    return requests;
+  `);
+  if (tracks.join() !== 'lab,villain') throw new Error('wrong first Funkenwerk track: ' + tracks);
 
   // the area banner keeps running while a dialog covers the overworld
   const banner = await run(`

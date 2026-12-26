@@ -59,12 +59,12 @@ class PcListScreen extends Screen {
     const r = await choose(g, [verb, 'STATUS', 'ZURÜCK'], { bottom: 158 });
     if (r === 1) this.cursor.select(await openSummary(g, this.list(g), i));
     else if (r === 0) await (this.dir === 'deposit' ? deposit(g, i) : withdraw(g, i));
-    this.cursor.setCount(this.list(g).length + 1);
   }
 
   render(gfx: Gfx, g: GameContext): void {
     drawBackdrop(gfx, g, 'green');
     const list = this.list(g);
+    this.cursor.setCount(list.length + 1);
     drawHeader(gfx, this.dir === 'deposit' ? 'ABLEGEN' : 'HOLEN', `Team ${g.state.party.length}/${PARTY_MAX}  Box ${g.state.box.length}`);
     this.renderPreview(gfx, g, list[this.cursor.index]);
     const { x, y, w, h } = LIST;

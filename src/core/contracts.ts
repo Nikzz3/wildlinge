@@ -310,7 +310,7 @@ export interface MapDef {
   /** German display name shown in the area popup, e.g. "Moosbach", "Pfad 1". */
   name: string;
   kind: 'town' | 'route' | 'indoor' | 'cave';
-  music: MusicId;
+  music: MusicId | ((state: SaveData) => MusicId);
   battleBg: BattleBg;
   /** Rows of legend characters; all rows have equal length. */
   tiles: readonly string[];
