@@ -92,10 +92,10 @@ const EXTRA = `
     await pt.settle();
     return { runs, throws, battle, top: g.top() };
   };
-  /** Plays the credits to the title screen; returns the phases seen and the save in localStorage. */
+  /** Plays the credits until the title screen or the return to play. */
   pt.credits = async () => {
     const phases = [];
-    for (let k = 0; k < 30000 && g.top() !== 'title'; k++) {
+    for (let k = 0; k < 30000 && g.top() !== 'title' && !idle(); k++) {
       const credits = g.game.stack.find((s) => s.name === 'credits');
       if (credits && !phases.includes(credits.phase)) phases.push(credits.phase);
       if (g.top() === 'message') {
@@ -105,6 +105,7 @@ const EXTRA = `
       } else if (credits && credits.phase === 'end') await g.tap('a');
       else await g.advance(1);
     }
+    if (g.top() !== 'title' && !idle()) throw new Error('credits did not finish');
     return { top: g.top(), phases, save: JSON.parse(localStorage.getItem('wildlinge-save-test') || 'null') };
   };
   /** Title → WEITER → overworld. */
@@ -381,15 +382,20 @@ async function play(h) {
   expect(resumed.stack.join() === 'overworld', 'no ending replay after WEITER', resumed);
 
   // A permanent failure must leave the ending playable instead of dropping progress at the title.
+  const declined = await mark();
   const unsaved = await run(`
     const stored = localStorage.getItem('wildlinge-save-test');
     g.game.state = JSON.parse(window.a4snap);
     g.warp('gipfelhorn', 10, 5, 'up'); await g.advance(30); await settle();
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = () => { throw new Error('storage full'); };
-    try { await lindglut('run', false); } finally { Storage.prototype.setItem = original; }
-    return { pos: pos(), top: g.top(), cleared: g.state.flags.game_cleared, unchanged: stored === localStorage.getItem('wildlinge-save-test') };
+    try {
+      await lindglut('run', false);
+      const { top, phases } = await credits();
+      return { pos: pos(), top, phases, cleared: g.state.flags.game_cleared, unchanged: stored === localStorage.getItem('wildlinge-save-test') };
+    } finally { Storage.prototype.setItem = original; }
   `);
+  expect(unsaved.phases.join() === 'flame,scroll,parade,end' && await said('/Alvenland ist gerettet/', declined), 'epilogue and credits after declining retry', unsaved);
   expect(unsaved.top === 'overworld' && unsaved.cleared && unsaved.unchanged, 'declining retry preserves play and the prior save', unsaved);
   expectPos(unsaved.pos, { map: 'frostalp_house_1', x: 4, y: 6 }, 'continue at the Gasthaus after declining retry');
 

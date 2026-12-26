@@ -381,8 +381,8 @@ export interface ScriptContext {
   jingle(id: JingleId): Promise<void>;
   shop(itemIds: readonly string[]): Promise<void>;
   pc(): Promise<void>;
-  /** Plays the ending and credits, then returns to the title screen. */
-  credits(): Promise<void>;
+  /** Plays the ending, then resets to the title or resumes the script on black. */
+  credits(after: 'title' | 'resume'): Promise<void>;
   readonly player: { readonly x: number; readonly y: number; readonly facing: Dir };
   npcPos(npcId: string): { x: number; y: number; facing: Dir } | null;
 }

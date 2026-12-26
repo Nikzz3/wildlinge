@@ -204,12 +204,12 @@ async function finale(ctx: ScriptContext, caughtIt: boolean): Promise<void> {
   ctx.state.player = { mapId: 'frostalp_house_1', x: HOUSE_ARRIVAL.x, y: HOUSE_ARRIVAL.y, facing: 'up' };
   while (!ctx.g.save()) {
     if (await ctx.confirm('Speichern fehlgeschlagen. Erneut versuchen?')) continue;
-    // Credits reset to the title. Keep the unsaved ending playable instead.
     await ctx.say('Das Spiel wurde nicht gespeichert. Bitte speichere im Menü, bevor du aufhörst.');
+    await ctx.credits('resume');
     await ctx.warp('frostalp_house_1', HOUSE_ARRIVAL.x, HOUSE_ARRIVAL.y, 'up');
     return;
   }
-  await ctx.credits();
+  await ctx.credits('title');
 }
 
 /** Scene C: Lindglut. In the story it leads to the finale whatever happens (except a loss); later it is a rematch. */
