@@ -72,6 +72,7 @@ jobs:
           name: ${{ matrix.asset }}
           path: ${{ matrix.asset }}
           if-no-files-found: error
+          compression-level: 0 # the ZIP and DMG are already compressed
 
   release:
     needs: [check, package, version]
