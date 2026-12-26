@@ -1,6 +1,6 @@
 /**
  * Chapter 4 and the ending in one continuous run, played like a normal player at natural levels (no level boosts, no
- * repel): from the state after chapter 3 (as 52-chapter3-full.mjs leaves it: three badges, the starter at Lv 30, Guggerli,
+ * repel): from the state after chapter 3 (as 52-chapter3-full.mjs leaves it: three badges, the starter, Guggerli,
  * standing below the Funkenstadt north gate) → Funkenstadt (Heilstation, a full team makes room in the PC box, Laden)
  * → Pfad 4 (a catch, Luca, Rolf, Resi, Hans, the items) → Frostalp (rival 3 at the entrance, Heilstation, Arven's
  * Gipfelkristalle, the legend, a catch in the snow grass) → Halle 4 (Anouk, Walter, Svea, Firna; Heilstation and Laden
@@ -17,6 +17,7 @@
  * The message log of each run goes to out/e2e/53-chapter4-<starter>.log.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { checkTeam, restoreTeam, CH3_END } from '../lib/chapter-fixtures.mjs';
 import { HELPERS, PT } from '../lib/playthrough.mjs';
 
 export const name =
@@ -30,49 +31,6 @@ const TOUR = process.env.CH4_SHOTS === '1';
 const RIVAL = { sproessli: 'zuendli', zuendli: 'biberli', biberli: 'sproessli' };
 /** What the player does with Lindglut. */
 const LINDGLUT = { sproessli: 'catch', zuendli: 'fight', biberli: 'catch' };
-
-/** The team, box, bag and money at the end of 52-chapter3-full.mjs (same seed, same choices). */
-const CH3_END = {
-  sproessli: {
-    party: [
-      ['moosdachs', 30, 'geroellwalze/mohnduft/enzianregen/distelhieb'],
-      ['chaeferli', 4, 'stupser/brummbass/gifttropfen'],
-      ['chaeferli', 11, 'brummbass/gifttropfen/zweigschlag/faulhauch'],
-      ['biberli', 12, 'stupser/brummbass/spritzer/kellenschlag'],
-      ['dohlerich', 20, 'bergbrise/flitzstoss/federhieb/federsalve'],
-      ['guggerli', 20, 'bergbrise/flitzstoss/jodelschall/stahlschnitt'],
-    ],
-    box: [],
-    bag: { revive: 2, ether: 2 },
-    money: 5188,
-  },
-  zuendli: {
-    party: [
-      ['glutbock', 30, 'kohlenhieb/brandmal/jodelschall/zuckfunke'],
-      ['tuepfli', 12, 'gifttropfen/brummbass/spritzer/nesselstich'],
-      ['sproessli', 12, 'stupser/brummbass/zweigschlag/saftzapfen'],
-      ['zwitschli', 19, 'bergbrise/flitzstoss/federhieb/federsalve'],
-      ['stachli', 24, 'nietensalve/blechpanzer/stahlschnitt/quietschen'],
-      ['guggerli', 20, 'bergbrise/flitzstoss/jodelschall/stahlschnitt'],
-    ],
-    box: [['chaeferli', 4, 'stupser/brummbass/gifttropfen']],
-    bag: { crystal: 5, super_potion: 2, hyper_potion: 3, revive: 1, ether: 2 },
-    money: 10208,
-  },
-  biberli: {
-    party: [
-      ['bachbiber', 30, 'geroellwalze/wildbach/gischthieb/stahlschnitt'],
-      ['farnli', 10, 'saftzapfen/frechgrinsen/zweigschlag/mohnduft'],
-      ['zuendli', 14, 'flaemmchen/brandmal/jodelschall/zuckfunke'],
-      ['tuepfli', 19, 'spritzer/nesselstich/faulhauch/kellenschlag'],
-      ['bergmaennli', 22, 'schauder/kieselkick/traumbann/geroellwalze'],
-      ['guggerli', 20, 'bergbrise/flitzstoss/jodelschall/stahlschnitt'],
-    ],
-    box: [['chaeferli', 4, 'stupser/brummbass/gifttropfen']],
-    bag: { crystal: 3, revive: 1, hyper_potion: 1, ether: 2 },
-    money: 8158,
-  },
-};
 
 const AREA3_FLAGS = [
   'cave_cleared', 'werk_cleared', 'gift_guggerli', 'item:pfad_3:super_potion', 'item:glimmerhoehle_1:revive',
@@ -125,26 +83,16 @@ async function play(h, STARTER, tour) {
     const s = g.state;
     s.starter = '${STARTER}';
     s.rivalName = 'Finn';
-    const make = ([species, level, moves]) => {
-      g.give(species, level);
-      const c = s.party.pop();
-      c.moves = moves.split('/').map((id) => ({ id, pp: g.data.getMove(id).pp }));
-      if (!s.dexSeen.includes(species)) s.dexSeen.push(species);
-      if (!s.dexCaught.includes(species)) s.dexCaught.push(species);
-      return c;
-    };
-    s.box = ${JSON.stringify(end.box)}.map(make); // first, while the team is still empty
-    s.party = ${JSON.stringify(end.party)}.map(make);
+    ${restoreTeam(end)}
     for (const f of ['got_starter', 'rival1_done', 'lab_greeted', 'gift_mom_potions', 'gift_kiesel_crystals', 'chapter1_cleared',
       'rival2_done', 'forest_cleared', 'gift_ranger_potions', 'gift_starter', 'chapter2_cleared',
       'trainer:rival1_${RIV}', 'trainer:rival2_${RIV}', 'trainer:leader_jost', 'trainer:leader_undine', ...${JSON.stringify(AREA3_FLAGS)}]) g.flag(f);
     s.badges.push('badge_earth', 'badge_water', 'badge_spark');
-    for (const [id, n] of Object.entries(${JSON.stringify(end.bag)})) g.item(id, n);
-    s.money = ${end.money};
     s.lastHeal = { mapId: 'funken_center', x: 5, y: 3, facing: 'up' };
     g.warp('funkenstadt', 14, 3, 'up');
     await g.advance(30); await settle();
   `);
+  await checkTeam(h, end);
   const atStart = await party();
 
   /** Into the box: the weakest member (never the starter) when the team is full – in a Heilstation. */
@@ -244,7 +192,7 @@ async function play(h, STARTER, tour) {
     await retry('hall4_svea', ['frostalp_hall', 5, 10, 'up'], async () => { await prepare(); await walkHere('LLL UUUU RRRR'); }, () => beaten('hall4_svea'));
     shotWhen('06-firna-battle', (t) => t.name === 'battle' && t.setup.trainer?.id === 'leader_firna' && t.bottom.kind === 'command');
     await retry('leader_firna', ['frostalp_hall', 6, 6, 'up'], async () => { await prepare(); await walkHere('RRR UUUU LLL'); await face('up'); await talk(); },
-      () => g.state.badges.includes('badge_frost'));
+      () => g.state.badges.includes('badge_frost'), () => errand(['frostalp', 21, 19, 'left'], () => grass(10, 'L', 'R')));
   `);
   await expectBeaten('hall4_anouk', 'hall4_walter', 'hall4_svea', 'leader_firna');
   const hall = await step(`return { full: g.state.bag.full_potion, party: g.state.party.map((c) => [c.species, c.level]) }`);
@@ -302,7 +250,7 @@ async function play(h, STARTER, tour) {
       await errand(['frostalp_shop', 5, 7, 'up'], () => shop([['hyper_potion', 5], ['revive', 3], ['full_potion', 2]]));
     };
     // after a loss (a blackout halves the money, so restocking soon fails) the player trains in the snow grass by the rescuer
-    window.pt.train = () => errand(['gipfelpfad', 18, 24, 'left'], () => grass(6, 'L', 'R'));
+    window.pt.train = () => errand(['gipfelpfad', 18, 24, 'left'], () => grass(10, 'L', 'R'));
     shotWhen('08-bise2', (t) => t.name === 'message' && /genug vom Winter/.test(topText()));
     await goto(11, 7);
     await retry('bise2', ['gipfelpfad', 11, 7, 'up'], async () => { await window.pt.ready(); await walkHere('U'); }, () => g.state.flags.gipfelpfad_cleared === true, window.pt.train);

@@ -1,6 +1,6 @@
 /**
  * Chapter 2 in one continuous run, played like a normal player at natural levels (no level boosts, no repel):
- * from the state after chapter 1 (as 50-chapter1-full.mjs leaves it: Felsabzeichen, the starter at Lv 14 and the
+ * from the state after chapter 1 (as 50-chapter1-full.mjs leaves it: Felsabzeichen, the starter and the
  * Pfad-1 Chäferli, saved on Pfad 2) → Pfad 2 (Nico, Kurt, Rosa, Ida, wild battles) → Flüsterwald (rival 2, a catch,
  * Jana, Ferdi, Knut, Otto, Grete's blockade, the ranger's gift) → Seewil (Heilstation, Matti's gift, Laden) →
  * Halle 2 (Sina, Ruben, Alois, Undine) → the closing beat (no credits: {RIVAL} points north) → Pfad 3.
@@ -12,6 +12,7 @@
  * The message log of each run goes to out/e2e/51-chapter2-<starter>.log.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { checkTeam, restoreTeam, CH1_END, CH2_END } from '../lib/chapter-fixtures.mjs';
 import { HELPERS, PT } from '../lib/playthrough.mjs';
 
 export const name = 'chapter 2: Pfad 2 (4 trainers, wild) → Flüsterwald (rival 2, catch, trainers, Grete) → Seewil (heal, Matti, shop) → Halle 2 → closing beat → Pfad 3';
@@ -67,22 +68,23 @@ async function play(h, STARTER, tour) {
   const flag = (f) => run(`return g.state.flags[${JSON.stringify(f)}] === true`);
 
   // --- the state after chapter 1, saved on Pfad 2 -------------------------------------------------------------
+  const previous = CH1_END[STARTER];
   await run(`
-    g.newGame({ starter: '${STARTER}', level: 14, name: 'Mia' });
-    g.give('chaeferli', 4);
+    g.newGame({ name: 'Mia' });
     const s = g.state;
+    s.starter = '${STARTER}';
+    ${restoreTeam(previous)}
     s.rivalName = 'Finn';
     for (const f of ['got_starter', 'rival1_done', 'lab_greeted', 'gift_mom_potions', 'gift_kiesel_crystals', 'chapter1_cleared',
       'trainer:rival1_${RIV}', 'trainer:pfad1_beni', 'trainer:pfad1_lea', 'trainer:pfad1_sepp', 'trainer:hall1_urs',
       'trainer:hall1_vreni', 'trainer:leader_jost', 'item:pfad_1:potion']) g.flag(f);
     s.badges.push('badge_earth');
-    g.item('potion', 2); g.item('super_potion', 2); g.item('crystal', 6);
-    s.money = 4200;
     for (const id of ['${STARTER}', 'chaeferli', 'zwitschli', 'munggli', 'schneggli', 'wuehli', 'steimandli', '${RIV}']) if (!s.dexSeen.includes(id)) s.dexSeen.push(id);
     s.lastHeal = { mapId: 'kiesel_center', x: 5, y: 3, facing: 'up' };
     g.warp('pfad_2', 0, 8, 'right');
     await g.advance(30); await settle(); await snap('02-pfad2');
   `);
+  await checkTeam(h, previous);
   // walkHere / retry (scripts/lib/playthrough.mjs): a lost fight means the Heilstation, then back (warped) and again
   const R = `${PT} const beaten = (id) => g.state.flags['trainer:' + id] === true;`;
   const step = (code) => h.run(`${R} ${code}`);
@@ -235,6 +237,7 @@ async function play(h, STARTER, tour) {
   expectPos(await run('return pos()'), { map: 'pfad_3', x: 10, y: 43 }, 'north to Pfad 3');
 
   const stats = await run(`return { wild: S.wild, potions: S.potions, lost: S.lost, rests: S.rests, bag: g.state.bag, money: g.state.money, moves: g.state.party.map((c) => c.moves.map((m) => m.id).join('/')) }`);
+  await checkTeam(h, CH2_END[STARTER]);
   h.log(
     `    ${STARTER}: after Pfad 2 ${JSON.stringify(afterPfad2)} · rival 2 ${atRival.lost ? `lost ${atRival.lost}× first` : 'won'} · caught ${caught[2][0]} · ` +
       `at Seewil ${JSON.stringify(atSeewil)} · at the Halle ${JSON.stringify(atHall)} · after Undine ${JSON.stringify(hall.party)} · ` +
