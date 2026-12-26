@@ -1,9 +1,9 @@
 /**
  * Fuzz from chapter-2 spots (see 60-chapter1-fuzz.mjs; shared body scripts/lib/fuzz.mjs): Pfad 2 grass, the
  * Flüsterwald entrance with rival 2 waiting, the forest trainers, Grete's gap, Seewil, Matti's house, the
- * Heilstation, Halle 2, and the Halle door with the badge (the chapter ending and the credits start). Random inputs,
+ * Heilstation, Halle 2, and the Halle door with the badge (the closing beat). Random inputs,
  * then recovery to a free overworld or the title; no soft-locks, no runtime errors.
- * Env: FUZZ_SEEDS (default 6), FUZZ_FRAMES (default 3000).
+ * Env: FUZZ_SEEDS (default: all spots), FUZZ_FRAMES (default 3000).
  */
 import { fuzzSpots } from '../lib/fuzz.mjs';
 
@@ -11,7 +11,6 @@ export const name = 'fuzz: random inputs from chapter 2 spots (incl. rival 2, Gr
 /** Synthesising the sound took about 30 % of the CPU. The area stories and all shorter scenarios keep it. */
 export const silent = true;
 
-const SEEDS = Number(process.env.FUZZ_SEEDS ?? 6);
 const FRAMES = Number(process.env.FUZZ_FRAMES ?? 3000);
 
 /** chapter-2 state: Felsabzeichen, starter Lv 18 + two catches, items; `flags` = extra story flags, `badge` = Wellenabzeichen */
@@ -37,10 +36,10 @@ const SPOTS = [
   ['seewil_hall', 6, 14, state(6, SEEWIL)],
   ['seewil_house_1', 4, 6, state(7, SEEWIL)], // Matti's gift (nickname prompt)
   ['seewil_center', 5, 6, state(8, SEEWIL)],
-  // back out of Halle 2 with the badge: the closing beat starts at once, then the credits and the title
+  // back out of Halle 2 with the badge: the closing beat starts at once
   ['seewil', 22, 6, state(9, [...SEEWIL, 'trainer:hall2_sina', 'trainer:hall2_ruben', 'trainer:hall2_alois', 'trainer:leader_undine'], true)],
 ];
 
 export async function run(h) {
-  await fuzzSpots(h, SPOTS, { seeds: SEEDS, frames: FRAMES });
+  await fuzzSpots(h, SPOTS, { seeds: Number(process.env.FUZZ_SEEDS ?? SPOTS.length), frames: FRAMES });
 }
